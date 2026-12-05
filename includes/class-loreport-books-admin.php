@@ -66,6 +66,9 @@ class LorePort_Books_Admin {
 				break;
 			case 'loreport_series':
 				echo esc_html( loreport_book_series_line( $book ) ?: '—' );
+				if ( 'draft' === ( $book['status'] ?? 'ready' ) ) {
+					echo '<br><strong>' . esc_html__( 'Draft: not shown on this site until it\'s marked ready in LorePort', 'loreport' ) . '</strong>';
+				}
 				if ( LorePort_Books::featured() && LorePort_Books::featured()['id'] === $book['id'] ) {
 					echo '<br><strong>' . esc_html__( 'Featured', 'loreport' ) . '</strong>';
 				}

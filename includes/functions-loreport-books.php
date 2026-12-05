@@ -19,7 +19,8 @@ defined( 'ABSPATH' ) || exit;
  * (its LorePort page), page_published, signup_list_id (the list its page's
  * signup form joins, or ''), page (what its book page shows below the book:
  * sections, praise, sample; see loreport_book_page_sections()), formats,
- * retailer_links and post_id.
+ * retailer_links and post_id. Drafts (a book's status in LorePort) are never
+ * included, here or in loreport_get_book() and the featured book.
  *
  * @param array $args series (a series ID: only its books), limit (how many),
  *                    exclude (book IDs to leave out).
@@ -34,7 +35,7 @@ function loreport_get_books( array $args = array() ): array {
 			'exclude' => array(), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude -- filters an array, not a query.
 		)
 	);
-	$books = LorePort_Books::books();
+	$books = LorePort_Books::shown(); // drafts never show
 	if ( '' !== (string) $args['series'] ) {
 		$books = array_values( array_filter( $books, fn( $b ) => $b['series_id'] === (string) $args['series'] ) );
 	}
@@ -60,7 +61,7 @@ function loreport_get_books( array $args = array() ): array {
  * @param string $id_or_slug LorePort ID or slug.
  */
 function loreport_get_book( string $id_or_slug ): ?array {
-	foreach ( LorePort_Books::books() as $book ) {
+	foreach ( LorePort_Books::shown() as $book ) {
 		if ( $book['id'] === $id_or_slug || $book['slug'] === $id_or_slug ) {
 			return $book;
 		}

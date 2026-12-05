@@ -46,7 +46,8 @@ class LorePort_Books_Display {
 						'books'  => array_map(
 							fn( $b ) => array(
 								'id'   => $b['id'],
-								'name' => $b['title'],
+								/* translators: %s: book title */
+								'name' => 'draft' === $b['status'] ? sprintf( __( '%s (draft: not shown)', 'loreport' ), $b['title'] ) : $b['title'],
 							),
 							LorePort_Books::books()
 						),

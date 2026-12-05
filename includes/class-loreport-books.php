@@ -60,8 +60,9 @@ class LorePort_Books {
 	 * What a saved copy holds. Raised when the plugin keeps more of a book,
 	 * so copies saved before are saved again even though LorePort's
 	 * updated_at hasn't changed. 2: the book page (praise, sample, sections).
+	 * 3: the book's status (draft or ready).
 	 */
-	const SHAPE = 2;
+	const SHAPE = 3;
 
 	/** Books and series read this request (post ID => record), so templates don't query twice. */
 	private static ?array $books_cache  = null;
@@ -466,6 +467,7 @@ class LorePort_Books {
 			'release_date'   => preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) ( $book['release_date'] ?? '' ) ) ? (string) $book['release_date'] : '',
 			'featured'       => ! empty( $book['featured'] ),
 			'url'            => $url( $book['url'] ?? '' ),
+			'status'         => 'draft' === ( $book['status'] ?? '' ) ? 'draft' : 'ready',
 			'page_published' => ! empty( $book['page_published'] ),
 			'signup_list_id' => LorePort_Settings::sanitize_list_id( $book['signup_list_id'] ?? '' ),
 			'page'           => self::clean_page( (array) ( $book['page'] ?? array() ) ),
@@ -1158,6 +1160,7 @@ class LorePort_Books {
 					'cover_id'       => (int) get_post_thumbnail_id( $post ),
 					// Copies saved before these were kept (re-saved at the next sync).
 					'signup_list_id' => '',
+					'status'         => 'ready',
 					'page'           => array(
 						'sections' => array(),
 						'praise'   => array(),
@@ -1200,11 +1203,19 @@ class LorePort_Books {
 	}
 
 	/**
+	 * The books to show on the site: every copied book but drafts (a new
+	 * book in LorePort is a draft until the author marks it ready).
+	 */
+	public static function shown(): array {
+		return array_values( array_filter( self::books(), fn( $b ) => 'draft' !== $b['status'] ) );
+	}
+
+	/**
 	 * The featured book: the one chosen in the Books tab, else the one featured
-	 * in LorePort, else none.
+	 * in LorePort, else none. Never a draft.
 	 */
 	public static function featured(): ?array {
-		$books  = self::books();
+		$books  = self::shown();
 		$chosen = self::settings()['featured'];
 		foreach ( $books as $book ) {
 			if ( '' !== $chosen ? $book['id'] === $chosen : $book['featured'] ) {
