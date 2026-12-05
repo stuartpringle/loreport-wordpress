@@ -4,7 +4,7 @@ Tags: newsletter, email, signup form, mailing list, authors
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.7.1
+Stable tag: 0.7.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -76,6 +76,9 @@ Define `LOREPORT_API_URL` in wp-config.php, or use the `loreport_api_url` filter
 6. The Popup and comment form tab.
 
 == Changelog ==
+
+= 0.7.2 =
+* Books: a store link LorePort can't count (go_url the same as the store's address) now goes straight to the store, without this site's name added to the store's address.
 
 = 0.7.1 =
 * Books: a series' own store links from LorePort (such as Amazon's page for the whole series) are kept with the series and shown as buttons by [loreport_series]. Themes get them from loreport_series_buttons( $series ) or a series' retailer_links.

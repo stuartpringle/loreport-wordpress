@@ -183,6 +183,22 @@ function loreport_book_series_line( array $book ): string {
 }
 
 /**
+ * A store link's address: LorePort's click counter with this site as the
+ * source, or the store's own address when LorePort gave no counted link
+ * (go_url empty or the same as url), so a store never gets ?src.
+ *
+ * @param array  $link A store link.
+ * @param string $host This site's host name.
+ */
+function loreport_counted_url( array $link, string $host ): string {
+	if ( '' === $link['go_url'] || $link['go_url'] === $link['url'] ) {
+		return $link['url'];
+	}
+
+	return add_query_arg( 'src', rawurlencode( $host ), $link['go_url'] );
+}
+
+/**
  * The book's buy buttons, in the author's order: the author's own text or
  * one made from store and format ("Read on Kindle", "Paperback"), going
  * through LorePort's click counter with this site as the source.
@@ -194,7 +210,7 @@ function loreport_book_buttons( array $book ): array {
 	$host    = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 	$buttons = array();
 	foreach ( $book['retailer_links'] as $link ) {
-		$url       = '' !== $link['go_url'] ? add_query_arg( 'src', rawurlencode( $host ), $link['go_url'] ) : $link['url'];
+		$url       = loreport_counted_url( $link, $host );
 		$buttons[] = array(
 			'label'    => $link['custom_label'] ?: ( $link['default_label'] ?: $link['label'] ),
 			'url'      => $url,
@@ -225,7 +241,7 @@ function loreport_series_buttons( array $series ): array {
 	foreach ( (array) ( $series['retailer_links'] ?? array() ) as $link ) {
 		$buttons[] = array(
 			'label'    => $link['custom_label'] ?: ( $link['default_label'] ?: $link['label'] ),
-			'url'      => '' !== $link['go_url'] ? add_query_arg( 'src', rawurlencode( $host ), $link['go_url'] ) : $link['url'],
+			'url'      => loreport_counted_url( $link, $host ),
 			'retailer' => $link['retailer'],
 		);
 	}
