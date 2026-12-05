@@ -22,13 +22,27 @@ class LorePort_Signups {
 	/** Signups kept waiting at most. */
 	const QUEUE_LIMIT = 1000;
 
-	/** How long a waiting signup is kept, in seconds. */
+	/** How long a waiting signup is kept, in days. */
 	const QUEUE_DAYS = 7;
+
+	/** WP-Cron event that sends signups queued to go out straight away (comments, checkout). */
+	const SEND_HOOK = 'loreport_send_signups';
+
+	/** Signups sent per retry run, so a run stays inside PHP's time limit. */
+	const BATCH = 50;
+
+	/** How long a form, once shown, can be sent (cached pages included), in days. */
+	const TOKEN_DAYS = 30;
+
+	/** The HTTP status of the last signup sent (0: LorePort couldn't be reached). */
+	private static int $last_http = 0;
 
 	public static function init(): void {
 		add_action( 'admin_post_nopriv_loreport_signup', array( __CLASS__, 'handle_form' ) );
 		add_action( 'admin_post_loreport_signup', array( __CLASS__, 'handle_form' ) );
 		add_action( self::CRON_HOOK, array( __CLASS__, 'retry' ) );
+		add_action( self::SEND_HOOK, array( __CLASS__, 'retry' ) );
+		add_action( LorePort_Client::LISTS_HOOK, fn() => LorePort_Client::refresh_lists() );
 		add_action( 'rest_api_init', array( __CLASS__, 'rest_routes' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'admin_notice' ) );
 		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
@@ -44,16 +58,17 @@ class LorePort_Signups {
 
 	public static function unschedule_retries(): void {
 		wp_clear_scheduled_hook( self::CRON_HOOK );
+		wp_clear_scheduled_hook( self::SEND_HOOK );
+		wp_clear_scheduled_hook( LorePort_Client::LISTS_HOOK );
 	}
 
 	/**
-	 * Sends one signup.
+	 * The fields LorePort takes, cleaned.
 	 *
 	 * @param array $signup email, list_id, and optionally name, ip, user_agent, source, consent_text.
-	 * @return string pending, subscribed, already, refused, invalid, queued or error.
 	 */
-	public static function submit( array $signup, bool $queue_on_failure = true ): string {
-		$signup = array_filter(
+	private static function clean( array $signup ): array {
+		return array_filter(
 			array(
 				'email'        => sanitize_email( (string) ( $signup['email'] ?? '' ) ),
 				'name'         => isset( $signup['name'] ) ? mb_substr( sanitize_text_field( (string) $signup['name'] ), 0, 255 ) : null,
@@ -65,6 +80,41 @@ class LorePort_Signups {
 			),
 			fn( $value ) => null !== $value && '' !== $value
 		);
+	}
+
+	/**
+	 * Sends a signup in the background (WP-Cron, straight away), so a comment
+	 * or a checkout never waits on LorePort.
+	 *
+	 * @param array $signup As for submit().
+	 * @return string queued, invalid or error.
+	 */
+	public static function later( array $signup ): string {
+		$signup = self::clean( $signup );
+		if ( empty( $signup['email'] ) || ! is_email( $signup['email'] ) ) {
+			return 'invalid';
+		}
+		if ( empty( $signup['list_id'] ) || ! self::enqueue( $signup, 0 ) ) {
+			return 'error';
+		}
+		if ( ! wp_next_scheduled( self::SEND_HOOK ) ) {
+			wp_schedule_single_event( time(), self::SEND_HOOK );
+		}
+		spawn_cron();
+
+		return 'queued';
+	}
+
+	/**
+	 * Sends one signup.
+	 *
+	 * @param array $signup           email, list_id, and optionally name, ip, user_agent, source, consent_text.
+	 * @param bool  $queue_on_failure Keep it to try again if LorePort can't take it now.
+	 * @return string pending, subscribed, already, refused, invalid, queued or error; retry when it
+	 *                wasn't queued but is worth trying again.
+	 */
+	public static function submit( array $signup, bool $queue_on_failure = true ): string {
+		$signup = self::clean( $signup );
 		if ( empty( $signup['email'] ) || ! is_email( $signup['email'] ) ) {
 			return 'invalid';
 		}
@@ -72,8 +122,9 @@ class LorePort_Signups {
 			return 'error';
 		}
 
-		$response = LorePort_Client::request( 'POST', 'signups', $signup );
-		$status   = $response['status'];
+		$response        = LorePort_Client::request( 'POST', 'signups', $signup );
+		$status          = $response['status'];
+		self::$last_http = $status;
 
 		if ( 200 === $status || 201 === $status ) {
 			return array(
@@ -95,53 +146,114 @@ class LorePort_Signups {
 
 		// Unreachable, rate-limited, a LorePort error, or a key problem: keep it and try again later.
 		self::log( 'Signup will be retried: ' . (string) $response['error'] );
-		if ( $queue_on_failure ) {
-			self::enqueue( $signup );
+		if ( ! $queue_on_failure ) {
+			return 'retry';
 		}
 
-		return $queue_on_failure ? 'queued' : 'error';
+		return self::enqueue( $signup, 1 ) ? 'queued' : 'error';
 	}
 
-	/** @return array<int, array{signup: array, attempts: int, first_at: int, next_at: int}> */
+	/**
+	 * Signups waiting to be sent, without those past their week.
+	 *
+	 * @return array<int, array{id: string, signup: array, attempts: int, first_at: int, next_at: int}>
+	 */
 	public static function queue(): array {
-		return (array) get_option( self::QUEUE_OPTION, array() );
+		$queue = array();
+		foreach ( (array) get_option( self::QUEUE_OPTION, array() ) as $item ) {
+			if ( is_array( $item ) && time() - (int) ( $item['first_at'] ?? 0 ) <= self::QUEUE_DAYS * DAY_IN_SECONDS ) {
+				$item['id'] = (string) ( $item['id'] ?? md5( wp_json_encode( $item ) ) );
+				$queue[]    = $item;
+			}
+		}
+
+		return $queue;
 	}
 
-	private static function enqueue( array $signup ): void {
+	/** Signups that LorePort couldn't take and are waiting for another try (for the settings notice). */
+	public static function waiting(): int {
+		return count( array_filter( self::queue(), fn( $item ) => (int) $item['attempts'] > 0 ) );
+	}
+
+	/**
+	 * Adds a signup to the queue. When it's full, the new one is turned away,
+	 * so a flood of junk can't push out readers who signed up earlier.
+	 *
+	 * @param array $signup   Cleaned signup.
+	 * @param int   $attempts Tries so far (0: not tried yet, send straight away).
+	 */
+	private static function enqueue( array $signup, int $attempts ): bool {
 		$queue = self::queue();
 		if ( count( $queue ) >= self::QUEUE_LIMIT ) {
-			array_shift( $queue );
+			self::log( 'The signup queue is full: a signup was turned away.' );
+
+			return false;
 		}
 		$queue[] = array(
+			'id'       => wp_generate_uuid4(),
 			'signup'   => $signup,
-			'attempts' => 1,
+			'attempts' => $attempts,
 			'first_at' => time(),
-			'next_at'  => time() + 5 * MINUTE_IN_SECONDS,
+			'next_at'  => 0 === $attempts ? time() : time() + 5 * MINUTE_IN_SECONDS,
 		);
-		update_option( self::QUEUE_OPTION, array_values( $queue ), false );
+		update_option( self::QUEUE_OPTION, $queue, false );
+
+		return true;
 	}
 
-	/** WP-Cron: retries waiting signups whose time has come, with growing waits. */
+	/**
+	 * WP-Cron: sends waiting signups whose time has come, at most BATCH a
+	 * run, with growing waits between tries. Stops at the first sign that
+	 * LorePort can't be reached. The queue is read again before saving, so
+	 * signups added meanwhile aren't lost.
+	 */
 	public static function retry(): void {
-		$queue = self::queue();
-		$keep  = array();
-		foreach ( $queue as $item ) {
-			if ( time() - (int) $item['first_at'] > self::QUEUE_DAYS * DAY_IN_SECONDS ) {
-				self::log( 'Gave up on a signup after ' . self::QUEUE_DAYS . ' days.' );
-				continue;
-			}
-			if ( (int) $item['next_at'] > time() ) {
-				$keep[] = $item;
-				continue;
-			}
-			if ( 'error' !== self::submit( (array) $item['signup'], false ) ) {
-				continue; // Sent (or refused for good).
-			}
-			$item['attempts'] = (int) $item['attempts'] + 1;
-			$item['next_at']  = time() + min( DAY_IN_SECONDS, 5 * MINUTE_IN_SECONDS * ( 2 ** min( 10, $item['attempts'] ) ) );
-			$keep[]           = $item;
+		$due = array_filter( self::queue(), fn( $item ) => (int) $item['next_at'] <= time() );
+		if ( ! $due ) {
+			return;
 		}
-		update_option( self::QUEUE_OPTION, $keep, false );
+		$done    = array();
+		$changed = array();
+		foreach ( array_slice( $due, 0, self::BATCH ) as $item ) {
+			$result = self::submit( (array) $item['signup'], false );
+			if ( 'retry' !== $result ) {
+				$done[ $item['id'] ] = true; // Sent, or refused for good.
+				continue;
+			}
+			$item['attempts']         = (int) $item['attempts'] + 1;
+			$item['next_at']          = time() + min( DAY_IN_SECONDS, 5 * MINUTE_IN_SECONDS * ( 2 ** min( 10, $item['attempts'] ) ) );
+			$changed[ $item['id'] ] = $item;
+			if ( 0 === self::$last_http ) {
+				break; // LorePort can't be reached: the rest wait for the next run.
+			}
+		}
+
+		$queue = array();
+		foreach ( self::queue() as $item ) {
+			if ( ! isset( $done[ $item['id'] ] ) ) {
+				$queue[] = $changed[ $item['id'] ] ?? $item;
+			}
+		}
+		update_option( self::QUEUE_OPTION, $queue, false );
+		if ( count( $due ) > self::BATCH && 0 !== self::$last_http ) {
+			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::SEND_HOOK ); // more to send
+		}
+	}
+
+	/**
+	 * Removes a reader's waiting signups (the privacy eraser).
+	 *
+	 * @param string $email The reader's address.
+	 * @return int How many were removed.
+	 */
+	public static function forget( string $email ): int {
+		$queue = self::queue();
+		$keep  = array_values( array_filter( $queue, fn( $item ) => strtolower( (string) ( $item['signup']['email'] ?? '' ) ) !== strtolower( $email ) ) );
+		if ( count( $keep ) !== count( $queue ) ) {
+			update_option( self::QUEUE_OPTION, $keep, false );
+		}
+
+		return count( $queue ) - count( $keep );
 	}
 
 	/** The reader's IP address, as recorded with their consent. Behind a proxy, use the loreport_reader_ip filter. */
@@ -179,10 +291,14 @@ class LorePort_Signups {
 		}
 		$fields = explode( '|', $payload );
 
-		return 2 === count( $fields ) ? array(
+		if ( 2 !== count( $fields ) || time() - (int) $fields[1] > self::TOKEN_DAYS * DAY_IN_SECONDS ) {
+			return null; // An old form: the reader is asked to reload the page.
+		}
+
+		return array(
 			'list_id'  => $fields[0],
 			'shown_at' => (int) $fields[1],
-		) : null;
+		);
 	}
 
 	/** admin-post.php?action=loreport_signup: a signup form was sent. */
@@ -197,7 +313,7 @@ class LorePort_Signups {
 		// phpcs:enable
 
 		if ( null === $token ) {
-			$status = 'error';
+			$status = 'expired';
 		} elseif ( '' !== $trap || time() - $token['shown_at'] < 2 ) {
 			$status = 'subscribed'; // A bot: pretend it worked, send nothing.
 		} elseif ( ! is_email( $email ) ) {
@@ -206,6 +322,9 @@ class LorePort_Signups {
 			$status = 'consent';
 		} elseif ( self::too_many() ) {
 			$status = 'limited';
+		} elseif ( '' !== self::sent_recently( $email, $token['list_id'] ) ) {
+			// The same address again: LorePort has it already, so don't send (or email) twice; same answer as before.
+			$status = self::sent_recently( $email, $token['list_id'] );
 		} else {
 			$list   = LorePort_Client::find_list( $token['list_id'] );
 			$status = self::submit(
@@ -219,6 +338,9 @@ class LorePort_Signups {
 					'consent_text' => self::consent_text( $list ),
 				)
 			);
+			if ( in_array( $status, array( 'pending', 'subscribed', 'already', 'queued' ), true ) ) {
+				self::remember_sent( $email, $token['list_id'], $status );
+			}
 		}
 
 		if ( wp_doing_ajax() || ( isset( $_SERVER['HTTP_ACCEPT'] ) && str_contains( sanitize_text_field( wp_unslash( $_SERVER['HTTP_ACCEPT'] ) ), 'application/json' ) ) ) {
@@ -227,7 +349,7 @@ class LorePort_Signups {
 					'status'  => $status,
 					'message' => self::message( $status ),
 				),
-				in_array( $status, array( 'invalid', 'consent', 'refused', 'error', 'limited' ), true ) ? 400 : 200
+				in_array( $status, array( 'invalid', 'consent', 'refused', 'error', 'limited', 'expired' ), true ) ? 400 : 200
 			);
 		}
 
@@ -253,16 +375,58 @@ class LorePort_Signups {
 		);
 	}
 
-	/** At most 5 signups per IP address in ten minutes. */
+	/**
+	 * Limits: at most 5 signups per IP address in ten minutes, and at most 100
+	 * an hour for the whole site, so a bot with many addresses can't make
+	 * LorePort email strangers in the author's name. Both are filterable.
+	 */
 	private static function too_many(): bool {
-		$key   = 'loreport_rate_' . md5( (string) self::reader_ip() );
-		$count = (int) get_transient( $key );
-		if ( $count >= (int) apply_filters( 'loreport_signups_per_ip', 5 ) ) {
+		return self::over( 'loreport_rate_' . md5( (string) self::reader_ip() ), (int) apply_filters( 'loreport_signups_per_ip', 5 ), 10 * MINUTE_IN_SECONDS )
+			|| self::over( 'loreport_rate_site', (int) apply_filters( 'loreport_signups_per_hour', 100 ), HOUR_IN_SECONDS );
+	}
+
+	/**
+	 * Counts one more in a fixed window; true if the limit is already reached.
+	 *
+	 * @param string $key    Transient name.
+	 * @param int    $limit  Most allowed.
+	 * @param int    $window Seconds.
+	 */
+	private static function over( string $key, int $limit, int $window ): bool {
+		$count = get_transient( $key );
+		$count = is_array( $count ) ? $count : array(
+			'n'     => 0,
+			'until' => time() + $window,
+		);
+		if ( $count['n'] >= $limit ) {
 			return true;
 		}
-		set_transient( $key, $count + 1, 10 * MINUTE_IN_SECONDS );
+		++$count['n'];
+		set_transient( $key, $count, max( 1, $count['until'] - time() ) );
 
 		return false;
+	}
+
+	/**
+	 * What this address got when it joined this list from this site in the last
+	 * ten minutes, or ''.
+	 *
+	 * @param string $email   Address.
+	 * @param string $list_id List.
+	 */
+	private static function sent_recently( string $email, string $list_id ): string {
+		return (string) get_transient( 'loreport_sent_' . md5( strtolower( $email ) . '|' . $list_id ) );
+	}
+
+	/**
+	 * Remembers a sent signup for sent_recently().
+	 *
+	 * @param string $email   Address.
+	 * @param string $list_id List.
+	 * @param string $status  What LorePort answered.
+	 */
+	private static function remember_sent( string $email, string $list_id, string $status ): void {
+		set_transient( 'loreport_sent_' . md5( strtolower( $email ) . '|' . $list_id ), $status, 10 * MINUTE_IN_SECONDS );
 	}
 
 	/** What to tell the reader. */
@@ -276,6 +440,7 @@ class LorePort_Signups {
 			'invalid'    => __( 'Please enter a valid email address.', 'loreport' ),
 			'consent'    => __( 'Please tick the box to agree to the emails.', 'loreport' ),
 			'limited'    => __( 'Please wait a few minutes and try again.', 'loreport' ),
+			'expired'    => __( 'This form is out of date. Please reload the page and try again.', 'loreport' ),
 			'error'      => __( 'Sorry, something went wrong. Please try again later.', 'loreport' ),
 		);
 

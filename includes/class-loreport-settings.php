@@ -23,10 +23,16 @@ class LorePort_Settings {
 		'connection'  => 'loreport_connection',
 		'popup'       => 'loreport_popup_comments',
 		'woocommerce' => 'loreport_woocommerce',
+		'books'       => 'loreport_books',
 	);
 
 	/** Permissions the plugin needs on its API key. */
 	const NEEDED = array( 'lists:read', 'signups:write' );
+
+	/** The permissions needed, with the Books module's when it's on. */
+	public static function needed(): array {
+		return LorePort_Books::enabled() ? array_merge( self::NEEDED, array( 'books:read' ) ) : self::NEEDED;
+	}
 
 	public static function init(): void {
 		add_action( 'admin_init', array( __CLASS__, 'register' ) );
@@ -84,6 +90,7 @@ class LorePort_Settings {
 			'information' => __( 'Information', 'loreport' ),
 			'popup'       => __( 'Popup and comment form', 'loreport' ),
 			'woocommerce' => __( 'WooCommerce', 'loreport' ),
+			'books'       => __( 'Books', 'loreport' ),
 		);
 		// Only on sites with MailPoet (D-040).
 		if ( LorePort_Import::available() ) {
@@ -135,6 +142,14 @@ class LorePort_Settings {
 				'sanitize_callback' => array( 'LorePort_Popup', 'sanitize' ),
 			)
 		);
+		register_setting(
+			self::GROUPS['books'],
+			LorePort_Books::OPTION,
+			array(
+				'type'              => 'array',
+				'sanitize_callback' => array( 'LorePort_Books', 'sanitize' ),
+			)
+		);
 		foreach ( array( 'comments' => self::GROUPS['popup'], 'woocommerce' => self::GROUPS['woocommerce'] ) as $where => $group ) {
 			register_setting(
 				$group,
@@ -158,7 +173,7 @@ class LorePort_Settings {
 
 			return self::api_key();
 		}
-		delete_transient( 'loreport_lists' );
+		LorePort_Client::forget_lists();
 		delete_transient( 'loreport_status' );
 		delete_transient( LorePort_Admin::MENU_CACHE );
 
@@ -209,7 +224,8 @@ class LorePort_Settings {
 				update_option( $name, $value );
 			}
 		}
-		foreach ( array( 'loreport_lists', 'loreport_overview', 'loreport_recent', 'loreport_status' ) as $transient ) {
+		LorePort_Client::forget_lists();
+		foreach ( array( 'loreport_overview', 'loreport_recent', 'loreport_status' ) as $transient ) {
 			delete_transient( $transient );
 		}
 
@@ -244,7 +260,7 @@ class LorePort_Settings {
 		if ( 200 === $response['status'] ) {
 			$account   = (string) ( $response['body']['data']['account']['name'] ?? '' );
 			$abilities = (array) ( $response['body']['data']['key']['abilities'] ?? array() );
-			$missing   = array_diff( self::NEEDED, $abilities );
+			$missing   = array_diff( self::needed(), $abilities );
 
 			return array(
 				'state'   => array() === $missing ? 'connected' : 'permissions',
@@ -311,7 +327,7 @@ class LorePort_Settings {
 
 		$status = self::remember_status( self::check() );
 		if ( 'connected' === $status['state'] ) {
-			delete_transient( 'loreport_lists' );
+			LorePort_Client::forget_lists();
 			delete_transient( LorePort_Admin::MENU_CACHE );
 		}
 		set_transient(
@@ -366,10 +382,10 @@ class LorePort_Settings {
 		}
 		$tab    = self::current_tab();
 		$key    = self::api_key();
-		$lists  = '' !== $key && 'woocommerce' !== $tab ? LorePort_Client::lists( true ) : array();
+		$lists  = '' !== $key && ! in_array( $tab, array( 'woocommerce', 'books' ), true ) ? LorePort_Client::lists() : array();
 		$result = get_transient( 'loreport_test_result_' . get_current_user_id() );
 		delete_transient( 'loreport_test_result_' . get_current_user_id() );
-		$queued = count( LorePort_Signups::queue() );
+		$queued = LorePort_Signups::waiting();
 		?>
 		<div class="wrap loreport-settings">
 			<?php $status = self::status(); ?>
@@ -410,6 +426,9 @@ class LorePort_Settings {
 						break;
 					case 'woocommerce':
 						self::render_woocommerce_tab();
+						break;
+					case 'books':
+						LorePort_Books_Admin::render_tab();
 						break;
 					case 'import':
 						LorePort_Import::render_tab( $lists );

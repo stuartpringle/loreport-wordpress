@@ -55,12 +55,7 @@ class LorePort_Import {
 		);
 	}
 
-	/** The account's pen names (for choosing where new lists go). */
-	private static function pen_names(): array {
-		$response = LorePort_Client::request( 'GET', 'pen-names' );
 
-		return 200 === $response['status'] ? array_values( array_filter( (array) ( $response['body']['data'] ?? array() ), 'is_array' ) ) : array();
-	}
 
 	public static function render_tab( array $loreport_lists ): void {
 		$response  = LorePort_Client::request( 'GET', 'me' );
@@ -79,7 +74,7 @@ class LorePort_Import {
 
 		$inventory  = LorePort_MailPoet::inventory();
 		$mp_lists   = LorePort_MailPoet::lists();
-		$pen_names  = self::pen_names();
+		$pen_names  = LorePort_Client::pen_names();
 		$saved      = get_transient( self::key() );
 		$site       = wp_parse_url( home_url(), PHP_URL_HOST );
 		$automation = array_values( array_filter( $inventory['automations'], fn ( $a ) => 'trash' !== $a['status'] ) );
@@ -303,6 +298,20 @@ class LorePort_Import {
 		};
 	}
 
+	/**
+	 * MailPoet's list names (id => name), read once per import: counting
+	 * every membership on each 500-row step would be slow on big lists.
+	 *
+	 * @param array $state The import's state.
+	 */
+	private static function mailpoet_names( array &$state ): array {
+		if ( ! isset( $state['mp_names'] ) ) {
+			$state['mp_names'] = array_column( LorePort_MailPoet::lists(), 'name', 'id' );
+		}
+
+		return (array) $state['mp_names'];
+	}
+
 	private static function save( array $state ): void {
 		set_transient( self::key(), $state, DAY_IN_SECONDS );
 	}
@@ -311,11 +320,11 @@ class LorePort_Import {
 	private static function api( string $method, string $path, ?array $body = null ): array {
 		$response = LorePort_Client::request( $method, $path, $body, '', self::TIMEOUT );
 		if ( 429 === $response['status'] ) {
-			throw new LorePort_Import_Busy( esc_html( (string) $response['error'] ) );
+			throw new LorePort_Import_Busy( (string) $response['error'] ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- plain text, sent as JSON and shown with textContent.
 		}
 		if ( 0 === $response['status'] || $response['status'] >= 400 ) {
 			/* translators: 1: what LorePort said, 2: the API path */
-			throw new RuntimeException( esc_html( sprintf( __( '%1$s (LorePort, %2$s)', 'loreport' ), (string) $response['error'], $path ) ) );
+			throw new LorePort_Import_Refused( sprintf( __( '%1$s (LorePort, %2$s)', 'loreport' ), (string) $response['error'], $path ), (int) $response['status'] ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- plain text, sent as JSON and shown with textContent.
 		}
 
 		return (array) ( $response['body']['data'] ?? array() );
@@ -360,7 +369,7 @@ class LorePort_Import {
 			$state['lp_lists'][ $mp_id ] = (string) $list['id'];
 			++$made;
 		}
-		delete_transient( 'loreport_lists' );
+		LorePort_Client::forget_lists();
 
 		/* translators: %d: number of lists */
 		return array( 'done' => true, 'message' => sprintf( _n( 'Lists ready (%d new).', 'Lists ready (%d new).', $made, 'loreport' ), $made ) );
@@ -374,7 +383,7 @@ class LorePort_Import {
 			return array( 'done' => true, 'message' => __( 'Subscribers sent.', 'loreport' ) );
 		}
 		$mp_id = (int) $mp_ids[ $index ];
-		$name  = (string) ( array_column( LorePort_MailPoet::lists(), 'name', 'id' )[ $mp_id ] ?? '' );
+		$name  = (string) ( self::mailpoet_names( $state )[ $mp_id ] ?? '' );
 
 		if ( empty( $state['cursor']['import'] ) ) {
 			$import                    = self::api(
@@ -402,7 +411,15 @@ class LorePort_Import {
 			return array( 'done' => false, 'message' => sprintf( __( 'Sent %1$s subscribers from %2$s…', 'loreport' ), number_format_i18n( $state['cursor']['sent'] ), $name ) );
 		}
 
-		self::api( 'POST', 'imports/' . $state['cursor']['import'] . '/start' );
+		try {
+			self::api( 'POST', 'imports/' . $state['cursor']['import'] . '/start' );
+		} catch ( LorePort_Import_Refused $e ) {
+			// Started already: the start went through last time but its answer was lost. Carry on.
+			$import = 422 === $e->getCode() ? self::api( 'GET', 'imports/' . $state['cursor']['import'] ) : array();
+			if ( in_array( $import['status'] ?? 'receiving', array( 'receiving', 'failed' ), true ) ) {
+				throw $e;
+			}
+		}
 		$state['imports'][] = $state['cursor']['import'];
 		$sent               = (int) $state['cursor']['sent'];
 		$state['cursor']    = array( 'list' => $index + 1 );
@@ -420,7 +437,7 @@ class LorePort_Import {
 			}
 			$import = self::api( 'GET', 'imports/' . $id );
 			if ( 'failed' === ( $import['status'] ?? '' ) ) {
-				throw new RuntimeException( esc_html( (string) ( $import['error'] ?? __( 'LorePort couldn\'t finish adding the subscribers.', 'loreport' ) ) ) );
+				throw new RuntimeException( (string) ( $import['error'] ?? __( 'LorePort couldn\'t finish adding the subscribers.', 'loreport' ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- plain text, sent as JSON and shown with textContent.
 			}
 			if ( 'completed' !== ( $import['status'] ?? '' ) ) {
 				break; // check the rest once this one is done
@@ -442,9 +459,9 @@ class LorePort_Import {
 		$ids   = LorePort_MailPoet::sent_newsletter_ids();
 		$index = (int) ( $state['cursor']['index'] ?? 0 );
 		$names = array();
-		foreach ( LorePort_MailPoet::lists() as $mp ) {
-			if ( isset( $state['lp_lists'][ $mp['id'] ] ) ) {
-				$names[ $mp['name'] ] = $state['lp_lists'][ $mp['id'] ];
+		foreach ( self::mailpoet_names( $state ) as $mp_id => $mp_name ) {
+			if ( isset( $state['lp_lists'][ $mp_id ] ) ) {
+				$names[ $mp_name ] = $state['lp_lists'][ $mp_id ];
 			}
 		}
 		foreach ( array_slice( $ids, $index, 3 ) as $id ) {
@@ -553,3 +570,6 @@ class LorePort_Import {
 
 /** LorePort asked the import to slow down (HTTP 429). */
 class LorePort_Import_Busy extends RuntimeException {}
+
+/** LorePort refused a step; the code is the HTTP status (0: not reached). */
+class LorePort_Import_Refused extends RuntimeException {}

@@ -12,6 +12,20 @@
 	var loading = box.querySelector( '.loreport-frame__loading' );
 	var error = box.querySelector( '.loreport-frame__error' );
 	var origin = box.getAttribute( 'data-origin' );
+	var text = { open: 'Open in LorePort', failed: 'LorePort couldn\'t be opened.', unreachable: 'LorePort couldn\'t be reached. Please try again in a moment.' };
+	try {
+		text = JSON.parse( box.getAttribute( 'data-text' ) || 'null' ) || text;
+	} catch ( e ) {}
+
+	// Only LorePort's own https pages go in the frame or a link (never another site, or a javascript: address).
+	function ours( address ) {
+		try {
+			var url = new URL( address );
+			return url.origin === new URL( origin ).origin && ( url.protocol === 'https:' || url.protocol === 'http:' );
+		} catch ( e ) {
+			return false;
+		}
+	}
 	// The LorePort sections this frame keeps in step with (from LorePort's menu).
 	var sections = [];
 	try {
@@ -30,14 +44,14 @@
 		loading.hidden = true;
 		error.hidden = false;
 		error.querySelector( 'p' ).textContent = message;
-		if ( openUrl ) {
+		if ( openUrl && ours( openUrl ) ) {
 			var link = document.createElement( 'a' );
 			link.href = openUrl;
 			link.target = '_blank';
 			link.rel = 'noopener';
 			link.className = 'button';
 			link.style.marginLeft = '8px';
-			link.textContent = 'Open in LorePort';
+			link.textContent = text.open;
 			error.querySelector( 'p' ).appendChild( link );
 		}
 	}
@@ -59,7 +73,11 @@
 			.then( function ( result ) {
 				if ( ! result.success ) {
 					frame.hidden = true;
-					fail( ( result.data && result.data.message ) || 'LorePort couldn\'t be opened.', result.data && result.data.open );
+					fail( ( result.data && result.data.message ) || text.failed, result.data && result.data.open );
+					return;
+				}
+				if ( ! ours( result.data.url ) ) {
+					fail( text.failed );
 					return;
 				}
 				frame.hidden = false;
@@ -67,7 +85,7 @@
 				frame.src = result.data.url;
 			} )
 			.catch( function () {
-				fail( 'LorePort couldn\'t be reached. Please try again in a moment.' );
+				fail( text.unreachable );
 			} );
 	}
 

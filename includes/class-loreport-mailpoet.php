@@ -33,8 +33,12 @@ class LorePort_MailPoet {
 
 	public static function has_table( string $name ): bool {
 		global $wpdb;
+		static $seen = array(); // asked once per page load
+		if ( ! isset( $seen[ $name ] ) ) {
+			$seen[ $name ] = self::table( $name ) === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::table( $name ) ) ) );
+		}
 
-		return self::table( $name ) === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( self::table( $name ) ) ) );
+		return $seen[ $name ];
 	}
 
 	/** MailPoet's tables are here (it's installed, or was). */
@@ -514,8 +518,8 @@ class LorePort_MailPoet {
 		}
 		$forms = array();
 		foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT name, body, settings FROM %i WHERE deleted_at IS NULL', self::table( 'forms' ) ), ARRAY_A ) as $f ) {
-			$body     = maybe_unserialize( $f['body'] );
-			$settings = maybe_unserialize( $f['settings'] );
+			$body     = self::unserialize( $f['body'] );
+			$settings = self::unserialize( $f['settings'] );
 			$text     = array();
 			foreach ( (array) $body as $block ) {
 				if ( in_array( $block['type'] ?? '', array( 'paragraph', 'html' ), true ) ) {
@@ -576,6 +580,21 @@ class LorePort_MailPoet {
 			return null;
 		}
 
-		return maybe_unserialize( $wpdb->get_var( $wpdb->prepare( 'SELECT value FROM %i WHERE name = %s', self::table( 'settings' ), $name ) ) );
+		return self::unserialize( $wpdb->get_var( $wpdb->prepare( 'SELECT value FROM %i WHERE name = %s', self::table( 'settings' ), $name ) ) );
+	}
+
+	/**
+	 * A stored PHP value, without ever building objects from it (unlike
+	 * maybe_unserialize(), which would run a class's wake-up code).
+	 *
+	 * @param mixed $value From the database.
+	 * @return mixed
+	 */
+	private static function unserialize( $value ) {
+		if ( ! is_string( $value ) || ! is_serialized( $value ) ) {
+			return $value;
+		}
+
+		return @unserialize( trim( $value ), array( 'allowed_classes' => false ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize, WordPress.PHP.NoSilencedErrors.Discouraged -- objects refused; a broken value reads as false.
 	}
 }

@@ -80,7 +80,8 @@ class LorePort_Comments {
 		}
 		$box = LorePort_Settings::checkbox( 'comments' );
 
-		LorePort_Signups::submit(
+		// In the background: posting a comment never waits on LorePort.
+		LorePort_Signups::later(
 			array(
 				'email'        => $comment->comment_author_email,
 				'name'         => $comment->comment_author,

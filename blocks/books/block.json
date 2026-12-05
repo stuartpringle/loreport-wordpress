@@ -1,0 +1,71 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "loreport/books",
+	"version": "0.7.0",
+	"title": "LorePort books",
+	"category": "widgets",
+	"icon": "book",
+	"description": "Your books from LorePort: all of them, one series, one book, your featured book, or a book's page.",
+	"keywords": [
+		"books",
+		"series",
+		"buy",
+		"author"
+	],
+	"textdomain": "loreport",
+	"attributes": {
+		"show": {
+			"type": "string",
+			"enum": [
+				"books",
+				"series",
+				"book",
+				"featured",
+				"page"
+			],
+			"default": "books"
+		},
+		"seriesId": {
+			"type": "string",
+			"default": ""
+		},
+		"bookId": {
+			"type": "string",
+			"default": ""
+		},
+		"layout": {
+			"type": "string",
+			"enum": [
+				"grid",
+				"list"
+			],
+			"default": "grid"
+		},
+		"limit": {
+			"type": "integer",
+			"default": 0
+		},
+		"buttons": {
+			"type": "boolean",
+			"default": true
+		},
+		"link": {
+			"type": "string",
+			"default": "none"
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [
+			"wide",
+			"full"
+		],
+		"spacing": {
+			"margin": true,
+			"padding": true
+		}
+	},
+	"editorScript": "file:./index.js",
+	"style": "loreport-books"
+}

@@ -28,6 +28,11 @@ class LorePort_WooCommerce {
 		// Block checkout.
 		add_action( 'woocommerce_init', array( __CLASS__, 'register_block_field' ) );
 		add_action( 'woocommerce_store_api_checkout_order_processed', array( __CLASS__, 'block_order' ) );
+
+		// The signup goes out once the order is paid (or accepted, for orders that need no payment),
+		// so failed and abandoned checkouts don't sign anyone up.
+		add_action( 'woocommerce_order_status_processing', array( __CLASS__, 'order_accepted' ), 10, 2 );
+		add_action( 'woocommerce_order_status_completed', array( __CLASS__, 'order_accepted' ), 10, 2 );
 	}
 
 	public static function classic_field(): void {
@@ -50,7 +55,7 @@ class LorePort_WooCommerce {
 	public static function classic_order( $order_id, $posted_data, $order ): void {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce checks the checkout nonce.
 		if ( ! empty( $_POST['loreport_subscribe'] ) && $order instanceof WC_Order ) {
-			self::subscribe( $order );
+			self::wants( $order );
 		}
 	}
 
@@ -72,6 +77,33 @@ class LorePort_WooCommerce {
 	/** @param WC_Order $order The order. */
 	public static function block_order( $order ): void {
 		if ( $order instanceof WC_Order && self::ticked_in_block_checkout( $order ) ) {
+			self::wants( $order );
+		}
+	}
+
+	/**
+	 * The customer ticked the box: remember it until the order is paid. An
+	 * order that's already paid (or needs no payment) signs up now.
+	 *
+	 * @param WC_Order $order The order.
+	 */
+	private static function wants( WC_Order $order ): void {
+		$order->update_meta_data( '_loreport_wants', '1' );
+		$order->save();
+		if ( $order->has_status( array( 'processing', 'completed' ) ) ) {
+			self::subscribe( $order );
+		}
+	}
+
+	/**
+	 * An order was paid or accepted.
+	 *
+	 * @param int           $order_id Order ID.
+	 * @param WC_Order|null $order    The order.
+	 */
+	public static function order_accepted( $order_id, $order = null ): void {
+		$order = $order instanceof WC_Order ? $order : wc_get_order( $order_id );
+		if ( $order instanceof WC_Order && $order->get_meta( '_loreport_wants' ) ) {
 			self::subscribe( $order );
 		}
 	}
@@ -95,7 +127,8 @@ class LorePort_WooCommerce {
 			return; // Once per order.
 		}
 		$box    = LorePort_Settings::checkbox( 'woocommerce' );
-		$status = LorePort_Signups::submit(
+		// In the background: the order never waits on LorePort.
+		$status = LorePort_Signups::later(
 			array(
 				'email'        => $order->get_billing_email(),
 				'name'         => trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ),
@@ -107,8 +140,12 @@ class LorePort_WooCommerce {
 			)
 		);
 		$order->update_meta_data( '_loreport_signup', $status );
-		/* translators: %s: signup result, such as "pending" */
-		$order->add_order_note( sprintf( __( 'Newsletter signup sent to LorePort (%s).', 'loreport' ), $status ) );
+		$order->add_order_note(
+			'queued' === $status
+				? __( 'Newsletter signup is on its way to LorePort.', 'loreport' )
+				/* translators: %s: why, such as "invalid" */
+				: sprintf( __( 'Newsletter signup not sent (%s).', 'loreport' ), $status )
+		);
 		$order->save();
 	}
 }

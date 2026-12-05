@@ -78,7 +78,14 @@ class LorePort_Admin {
 			return self::fallback_menu();
 		}
 		$response = LorePort_Client::request( 'GET', 'embed-menu' );
-		$items    = 200 === $response['status'] ? self::clean_menu( (array) ( $response['body']['data'] ?? array() ) ) : array();
+		if ( 403 === $response['status'] && 'missing_permission' === ( $response['body']['error']['code'] ?? '' ) ) {
+			// The key can't show LorePort's pages (no dashboard:embed, say a books-only
+			// key): no pages, and no asking again until tomorrow or a new key.
+			set_transient( self::MENU_CACHE, array(), DAY_IN_SECONDS );
+
+			return array();
+		}
+		$items = 200 === $response['status'] ? self::clean_menu( (array) ( $response['body']['data'] ?? array() ) ) : array();
 		if ( ! $items ) {
 			$items = self::fallback_menu();
 			set_transient( self::MENU_CACHE, $items, 5 * MINUTE_IN_SECONDS );
@@ -151,8 +158,13 @@ class LorePort_Admin {
 	public static function menu(): void {
 		add_menu_page( __( 'LorePort', 'loreport' ), __( 'LorePort', 'loreport' ), self::capability(), self::MENU, array( __CLASS__, 'render_embedded' ), 'dashicons-email-alt', 58 );
 		$pages = self::pages();
-		// The top-level menu opens the first page, whatever LorePort lists first.
-		if ( ! isset( $pages[ self::MENU ] ) ) {
+		if ( ! $pages ) {
+			// A key without LorePort's pages: the top-level item opens the books or the settings.
+			add_submenu_page( '', __( 'LorePort', 'loreport' ), __( 'LorePort', 'loreport' ), self::capability(), self::MENU, '__return_null' );
+			add_action( 'load-toplevel_page_' . self::MENU, array( __CLASS__, 'open_first_page' ) );
+			add_action( 'load-admin_page_' . self::MENU, array( __CLASS__, 'open_first_page' ) );
+		} elseif ( ! isset( $pages[ self::MENU ] ) ) {
+			// The top-level menu opens the first page, whatever LorePort lists first.
 			$first = array_key_first( $pages );
 			add_submenu_page( '', $pages[ $first ][0], $pages[ $first ][0], self::capability(), self::MENU, array( __CLASS__, 'render_embedded' ) );
 		}
@@ -162,6 +174,15 @@ class LorePort_Admin {
 			add_submenu_page( self::MENU, $title, $label, self::capability(), $slug, array( __CLASS__, 'render_embedded' ) );
 		}
 		add_submenu_page( self::MENU, __( 'LorePort settings', 'loreport' ), __( 'Settings', 'loreport' ), 'manage_options', LorePort_Settings::PAGE, array( 'LorePort_Settings', 'render' ) );
+	}
+
+	/** With no LorePort pages to show: on to the books on this site, or the settings. */
+	public static function open_first_page(): void {
+		$url = LorePort_Books::enabled() && current_user_can( 'edit_posts' )
+			? admin_url( 'edit.php?post_type=' . LorePort_Books::BOOK_TYPE )
+			: admin_url( 'admin.php?page=' . LorePort_Settings::PAGE );
+		wp_safe_redirect( $url );
+		exit;
 	}
 
 	public static function assets( string $hook ): void {
@@ -208,7 +229,8 @@ class LorePort_Admin {
 					data-nonce="<?php echo esc_attr( wp_create_nonce( 'loreport_embed_link' ) ); ?>"
 					data-path="<?php echo esc_attr( $path ); ?>"
 					data-origin="<?php echo esc_attr( LorePort_Client::base_url() ); ?>"
-					data-sections="<?php echo esc_attr( (string) wp_json_encode( self::sections() ) ); ?>">
+					data-sections="<?php echo esc_attr( (string) wp_json_encode( self::sections() ) ); ?>"
+					data-text="<?php echo esc_attr( (string) wp_json_encode( array( 'open' => __( 'Open in LorePort', 'loreport' ), 'failed' => __( 'LorePort couldn\'t be opened.', 'loreport' ), 'unreachable' => __( 'LorePort couldn\'t be reached. Please try again in a moment.', 'loreport' ) ) ) ); ?>">
 					<p class="loreport-frame__loading"><span class="spinner is-active"></span> <?php esc_html_e( 'Opening LorePort…', 'loreport' ); ?></p>
 					<div class="notice notice-error inline loreport-frame__error" hidden><p></p></div>
 					<iframe title="<?php esc_attr_e( 'LorePort', 'loreport' ); ?>" hidden allow="clipboard-write"></iframe>
@@ -275,17 +297,26 @@ class LorePort_Admin {
 
 		$lists = array();
 		foreach ( LorePort_Client::lists() as $list ) {
-			$one     = LorePort_Client::request( 'GET', 'lists/' . rawurlencode( (string) $list['id'] ) );
+			// GET /lists carries the counts; a LorePort from before that is asked list by list.
+			$counts = $list['counts'] ?? null;
+			if ( ! is_array( $counts ) ) {
+				$one    = LorePort_Client::request( 'GET', 'lists/' . rawurlencode( (string) $list['id'] ) );
+				$counts = 200 === $one['status'] ? (array) ( $one['body']['data']['counts'] ?? array() ) : null;
+			}
 			$lists[] = array(
 				'id'     => (string) $list['id'],
 				'name'   => (string) ( $list['name'] ?? '' ),
-				'counts' => 200 === $one['status'] ? (array) ( $one['body']['data']['counts'] ?? array() ) : null,
+				'counts' => $counts,
 			);
 		}
 		if ( ! $lists ) {
 			$me = LorePort_Client::request( 'GET', 'me' );
 			if ( 200 !== $me['status'] ) {
-				return array( 'error' => (string) $me['error'] );
+				// Remembered for a minute, so each dashboard view during an outage doesn't wait on LorePort again.
+				$data = array( 'error' => (string) $me['error'] );
+				set_transient( 'loreport_overview', $data, MINUTE_IN_SECONDS );
+
+				return $data;
 			}
 		}
 

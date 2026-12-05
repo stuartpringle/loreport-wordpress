@@ -1,0 +1,36 @@
+/* The LorePort Books module's default look. Themes can restyle the
+   .loreport-* classes, or replace the templates (see README). */
+.loreport-books--grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 1.5rem; }
+.loreport-books__item a { color: inherit; text-decoration: none; }
+.loreport-books__cover, .loreport-book__cover img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; box-shadow: 0 6px 16px rgb(0 0 0 / .18); }
+.loreport-books__title { display: block; margin-top: .5rem; font-weight: 600; }
+.loreport-books__series { display: block; font-size: .875em; opacity: .75; }
+.loreport-books--list { display: grid; gap: 2.5rem; }
+.loreport-book { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.loreport-book--featured { grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); }
+.loreport-book__series, .loreport-book__subtitle, .loreport-book__soon { margin: 0 0 .25rem; opacity: .8; }
+.loreport-book__title { margin: 0 0 .25rem; }
+.loreport-book__tagline { margin: .5rem 0; font-style: italic; }
+.loreport-book__buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+.loreport-series__start { display: inline-block; margin: 1.5rem 0 .5rem; padding: .1rem .6rem; border: 1px solid currentColor; border-radius: 999px; font-size: .8em; font-weight: 600; }
+@media (max-width: 36rem) { .loreport-book, .loreport-book--featured { grid-template-columns: 1fr; } .loreport-book__cover { max-width: 12rem; } }
+.loreport-books__tagline { display: block; margin-top: .25rem; font-size: .875em; font-style: italic; }
+.loreport-books__buttons { display: flex; flex-wrap: wrap; gap: .25rem .75rem; margin-top: .5rem; font-size: .875em; }
+.loreport-book__title a { color: inherit; }
+.loreport-book-page { display: grid; gap: 3rem; }
+.loreport-book-page__section > h2 { margin: 0 0 1rem; }
+.loreport-book-page__praise { display: grid; gap: 1.5rem; }
+.loreport-book-page__quote { margin: 0; }
+.loreport-book-page__quote blockquote { margin: 0; font-size: 1.125em; font-style: italic; }
+.loreport-book-page__quote figcaption::before { content: "— "; }
+.loreport-book-page__sample summary { font-weight: 600; }
+.loreport-book-page__chapter { margin-top: 1rem; }
+.loreport-book-page__kicker { margin: 0; font-size: .875em; opacity: .75; }
+.loreport-book-page__series-books { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.loreport-book-page__series-books a { color: inherit; text-decoration: none; }
+.loreport-book-page__series-books img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; }
+.loreport-book-page__series-title { display: block; margin-top: .35rem; font-size: .875em; font-weight: 600; }
+.loreport-book-page__series-books .is-here img { outline: 3px solid currentColor; outline-offset: 2px; }
+.loreport-book-page__note { display: block; font-size: .8em; opacity: .75; }
+.loreport-books__nocover { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 4px; background: currentColor; opacity: .08; }
+.loreport-books__item .loreport-books__button { text-decoration: underline; text-underline-offset: .15em; }

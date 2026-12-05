@@ -4,11 +4,11 @@ Tags: newsletter, email, signup form, mailing list, authors
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.6.0
+Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Newsletter signup forms for LorePort authors: a signup block and shortcode, and opt-in checkboxes on comments and WooCommerce checkout.
+Newsletter signup forms and your books for LorePort authors: signup block, opt-in checkboxes on comments and checkout, and your books.
 
 == Description ==
 
@@ -18,7 +18,8 @@ Newsletter signup forms for LorePort authors: a signup block and shortcode, and 
 * **Consent done properly.** Signups are treated exactly like LorePort's own signup forms: if your list asks readers to confirm by email, they get the confirmation email, and LorePort records their consent (the wording, time, IP address and browser).
 * **Comment form and WooCommerce checkout checkboxes**, never ticked in advance, so commenters and customers can choose to join a list. Works with both the classic and the block checkout.
 * **No lost signups.** If LorePort can't be reached for a moment, signups wait on your site and are retried automatically.
-* **Spam protection** without captchas: a hidden field, a time check, and a limit per visitor.
+* **Spam protection** without captchas: a hidden field, a time check, a limit per visitor and per hour for the whole site, and the same address sent only once in ten minutes.
+* **Your books, from LorePort** (optional): your books and series copied to your site and kept up to date as you edit them in LorePort, shown in your theme's design with the "LorePort books" block, shortcodes or your theme's own templates: a grid of covers with buy buttons, one book, a series, or a whole book page with praise, a sample and a signup form.
 * **A popup** on every page or just some, opened by any button or menu link to `#loreport-popup`, or on its own after a delay (at most once a month per visitor). It closes with Escape or a click outside and takes its colours from your page.
 * **LorePort inside WordPress:** your Dashboard, Newsletters (with surveys and polls, sections and layouts, and link clicks), Subscribers (with lists and signup links) and Books are LorePort's own pages, shown in the LorePort menu, so they're always the same as in LorePort. The menu itself comes from LorePort, so new pages appear without a plugin update. Plus a dashboard widget with the newest subscribers.
 
@@ -26,10 +27,14 @@ You need a LorePort account on a plan with API access, and an API key with the "
 
 == External services ==
 
-This plugin connects to the LorePort API (https://loreport.ca/api/v1), the service that manages your mailing list. It's needed to sign readers up and to show your lists in the settings and block editor.
+This plugin connects to the LorePort API (https://loreport.ca/api/v1), the service that manages your mailing list and your books. Every request is made from your WordPress server with your API key; the key never reaches a browser.
 
-* **When:** when you save or test your settings or open the block editor (to load your lists), whenever a reader submits a signup form or ticks a newsletter box when commenting or checking out, and when an administrator opens the dashboard widget. The LorePort menu's pages are LorePort itself, shown in a frame: WordPress asks LorePort for a one-time sign-in link with your API key, and everything in the frame goes straight between your browser and LorePort.
-* **What is sent:** your API key with every request; for signups, the reader's email address, their name if given, their IP address, their browser's user agent, the list, the consent wording and where on your site they signed up.
+* **Signups:** whenever a reader submits a signup form, or a commenter or customer ticks the newsletter box (sent once the comment is approved, or the order paid). Sent: the reader's email address, their name if given, their IP address, their browser's user agent, the list, the consent wording and where on your site they signed up.
+* **Your lists, pen names and menu:** loaded for the settings page, the block editor and the LorePort menu, and refreshed every ten minutes or so while forms are shown. Nothing about readers is sent.
+* **Dashboard widget:** when an administrator opens the WordPress dashboard, it loads your list totals and newest subscribers (their email addresses, names and lists) from LorePort to show them there.
+* **LorePort's pages in the menu:** WordPress asks LorePort for a one-time sign-in link with your API key; everything in the frame then goes straight between your browser and LorePort.
+* **Books (only if you turn it on):** your books and series are fetched from LorePort when you turn it on, every three hours, and when LorePort tells your site something changed. For that, the plugin registers a webhook with LorePort (your site's address for it, and which changes to send), and LorePort then sends your site a short signed message on each change. Book covers are downloaded from the address LorePort gives (usually loreport.ca) into your Media Library. Nothing about readers is sent.
+* **Import from MailPoet (only when an administrator runs it):** your MailPoet subscribers (email addresses, names, status, signup details including IP addresses and times, tags), lists, and if chosen your sent newsletters with their totals, readers' opens and clicks, automations, form wording, confirmation email, sender addresses and saved templates are sent to LorePort.
 * LorePort's terms: https://loreport.ca/terms. LorePort's API documentation: https://loreport.ca/docs/api.
 
 == Installation ==
@@ -55,7 +60,7 @@ The block has Look (card or plain), Layout (stacked or inline), colour and spaci
 
 = Can I change the messages readers see? =
 
-Yes, with the `loreport_signup_message` filter (it receives the message and a status: pending, subscribed, already, queued, refused, invalid, limited or error).
+Yes, with the `loreport_signup_message` filter (it receives the message and a status: pending, subscribed, already, queued, refused, invalid, consent, limited, expired or error).
 
 = Can I test against a development copy of LorePort? =
 
@@ -71,6 +76,20 @@ Define `LOREPORT_API_URL` in wp-config.php, or use the `loreport_api_url` filter
 6. The Popup and comment form tab.
 
 == Changelog ==
+
+= 0.7.0 =
+* Books: show your books from LorePort on your site. Turn it on in LorePort → Settings → Books. The site keeps its own copy of your books and series (covers in the Media Library), updated within moments when you edit a book in LorePort, and checked every three hours as well. Show them with the "LorePort books" block or the [loreport_books], [loreport_book], [loreport_series], [loreport_featured_book], [loreport_book_page] (a book's whole page: praise, signup form, sample and series, as set up in LorePort; one page can show every book with ?book=) and [loreport_book_link] shortcodes. Books show on your site rather than linking to LorePort, unless you ask for links; themes can use loreport_get_books() and the other functions, and replace the templates. Books are edited in LorePort ("Edit in LorePort" in the list of books on this site). Needs a key with the "Read books" permission and this site's address set on the key.
+* Signups from comments and WooCommerce checkout are sent in the background, so posting a comment or paying never waits on LorePort. Checkout signs the customer up once the order is paid (failed and abandoned orders no longer do).
+* Spam protection: a limit for the whole site (100 signups an hour, `loreport_signups_per_hour` filter), the same address sent only once in ten minutes, and forms shown more than 30 days ago ask the reader to reload the page.
+* Pages with forms no longer wait on LorePort: the lists are kept on your site and refreshed in the background, and a failed refresh isn't retried for five minutes.
+* Waiting signups are sent 50 at a time, and a queue that's full turns new signups away rather than dropping earlier ones.
+* Tools → Export and Erase Personal Data now include signups waiting to reach LorePort and comments' newsletter marks.
+* The MailPoet import carries on if LorePort started an import but its answer was lost, and reads MailPoet's list names once per import.
+* Deleting the plugin removes everything it stored, on every site of a network.
+* The dashboard widget gets every list's totals in one request (LorePort sends them with the lists).
+* With a key that can't show LorePort's pages (such as one that only reads books), the LorePort menu shows just the books and the settings, and doesn't keep asking LorePort for its pages. The Books tab shows LorePort's own message when a key is refused for a reason other than a missing permission.
+* Smaller fixes: error messages in the import show apostrophes properly; LorePort's pages only open LorePort's own addresses; the embedded pages' messages can be translated.
+
 
 = 0.6.0 =
 * Import from MailPoet: on sites with MailPoet, LorePort → Settings has an "Import from MailPoet" tab. It brings your subscribers over with their status, original signup details and tags, makes a LorePort list for each MailPoet list (or adds them to one you choose), and optionally your sent newsletters with their totals, readers' opens and clicks, automations (kept until LorePort runs automations, with who already went through them), your signup form's wording and confirmation email, sender addresses and saved templates. MailPoet isn't changed, and running it again adds nothing twice. Needs a LorePort key with the "Import from another newsletter service" permission.
