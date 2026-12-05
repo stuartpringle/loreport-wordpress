@@ -4,7 +4,7 @@ Tags: newsletter, email, signup form, mailing list, authors
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.7.0
+Stable tag: 0.7.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -76,6 +76,11 @@ Define `LOREPORT_API_URL` in wp-config.php, or use the `loreport_api_url` filter
 6. The Popup and comment form tab.
 
 == Changelog ==
+
+= 0.7.1 =
+* Books: a series' own store links from LorePort (such as Amazon's page for the whole series) are kept with the series and shown as buttons by [loreport_series]. Themes get them from loreport_series_buttons( $series ) or a series' retailer_links.
+
+
 
 = 0.7.0 =
 * Books: show your books from LorePort on your site. Turn it on in LorePort → Settings → Books. The site keeps its own copy of your books and series (covers in the Media Library), updated within moments when you edit a book in LorePort, and checked every three hours as well. Show them with the "LorePort books" block or the [loreport_books], [loreport_book], [loreport_series], [loreport_featured_book], [loreport_book_page] (a book's whole page: praise, signup form, sample and series, as set up in LorePort; one page can show every book with ?book=) and [loreport_book_link] shortcodes. Books show on your site rather than linking to LorePort, unless you ask for links; themes can use loreport_get_books() and the other functions, and replace the templates. Books are edited in LorePort ("Edit in LorePort" in the list of books on this site). Needs a key with the "Read books" permission and this site's address set on the key.

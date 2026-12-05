@@ -142,8 +142,9 @@ function loreport_book_page_sections( array $book ): array {
  * The author's series in their order, or one series by ID or slug.
  *
  * Each series: id, pen_name_id, slug, name, description, position, url,
- * page_published, book_ids (reading order) and start_book_id (where new
- * readers should start).
+ * page_published, book_ids (reading order), start_book_id (where new
+ * readers should start) and retailer_links (where to buy the whole series,
+ * shaped like a book's; see loreport_series_buttons()).
  *
  * @param string $id_or_slug Leave empty for all.
  * @return array|null All series (a list), or one series (null if not found).
@@ -208,6 +209,34 @@ function loreport_book_buttons( array $book ): array {
 	 * @param array $book    The book.
 	 */
 	return (array) apply_filters( 'loreport_book_buttons', $buttons, $book );
+}
+
+/**
+ * The series' own buy buttons (such as Amazon's series page), in the
+ * author's order, through LorePort's click counter with this site as the
+ * source.
+ *
+ * @param array $series A series.
+ * @return array<int, array{label: string, url: string, retailer: string}>
+ */
+function loreport_series_buttons( array $series ): array {
+	$host    = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+	$buttons = array();
+	foreach ( (array) ( $series['retailer_links'] ?? array() ) as $link ) {
+		$buttons[] = array(
+			'label'    => $link['custom_label'] ?: ( $link['default_label'] ?: $link['label'] ),
+			'url'      => '' !== $link['go_url'] ? add_query_arg( 'src', rawurlencode( $host ), $link['go_url'] ) : $link['url'],
+			'retailer' => $link['retailer'],
+		);
+	}
+
+	/**
+	 * A series' buy buttons.
+	 *
+	 * @param array $buttons Each with label, url and retailer.
+	 * @param array $series  The series.
+	 */
+	return (array) apply_filters( 'loreport_series_buttons', $buttons, $series );
 }
 
 /**

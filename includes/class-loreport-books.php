@@ -435,24 +435,9 @@ class LorePort_Books {
 	 * @param array $book From the API.
 	 */
 	private static function clean_book( array $book ): array {
-		$text  = fn( $v ) => is_scalar( $v ) ? sanitize_text_field( (string) $v ) : '';
-		$url   = fn( $v ) => is_string( $v ) && str_starts_with( $v, 'https://' ) ? esc_url_raw( $v ) : '';
-		$links = array();
-		foreach ( (array) ( $book['retailer_links'] ?? array() ) as $link ) {
-			if ( ! is_array( $link ) || '' === $url( $link['url'] ?? '' ) ) {
-				continue;
-			}
-			$links[] = array(
-				'id'            => $text( $link['id'] ?? '' ),
-				'retailer'      => sanitize_key( (string) ( $link['retailer'] ?? '' ) ),
-				'label'         => $text( $link['name'] ?? '' ),
-				'custom_label'  => $text( $link['custom_label'] ?? '' ),
-				'default_label' => $text( $link['default_label'] ?? '' ),
-				'url'           => $url( $link['url'] ),
-				'go_url'        => $url( $link['go_url'] ?? '' ),
-				'format_id'     => $text( $link['format_id'] ?? '' ),
-			);
-		}
+		$text    = fn( $v ) => is_scalar( $v ) ? sanitize_text_field( (string) $v ) : '';
+		$url     = fn( $v ) => is_string( $v ) && str_starts_with( $v, 'https://' ) ? esc_url_raw( $v ) : '';
+		$links   = self::clean_links( $book['retailer_links'] ?? array() );
 		$formats = array();
 		foreach ( (array) ( $book['formats'] ?? array() ) as $format ) {
 			if ( is_array( $format ) ) {
@@ -529,6 +514,34 @@ class LorePort_Books {
 	}
 
 	/**
+	 * What's kept of store links (a book's or a series').
+	 *
+	 * @param mixed $links retailer_links from the API.
+	 */
+	private static function clean_links( $links ): array {
+		$text  = fn( $v ) => is_scalar( $v ) ? sanitize_text_field( (string) $v ) : '';
+		$url   = fn( $v ) => is_string( $v ) && str_starts_with( $v, 'https://' ) ? esc_url_raw( $v ) : '';
+		$clean = array();
+		foreach ( (array) $links as $link ) {
+			if ( ! is_array( $link ) || '' === $url( $link['url'] ?? '' ) ) {
+				continue;
+			}
+			$clean[] = array(
+				'id'            => $text( $link['id'] ?? '' ),
+				'retailer'      => sanitize_key( (string) ( $link['retailer'] ?? '' ) ),
+				'label'         => $text( $link['name'] ?? '' ),
+				'custom_label'  => $text( $link['custom_label'] ?? '' ),
+				'default_label' => $text( $link['default_label'] ?? '' ),
+				'url'           => $url( $link['url'] ),
+				'go_url'        => $url( $link['go_url'] ?? '' ),
+				'format_id'     => $text( $link['format_id'] ?? '' ),
+			);
+		}
+
+		return $clean;
+	}
+
+	/**
 	 * What's kept of a series.
 	 *
 	 * @param array $series From the API.
@@ -547,6 +560,7 @@ class LorePort_Books {
 			'page_published' => ! empty( $series['page_published'] ),
 			'book_ids'       => $ids,
 			'start_book_id'  => in_array( (string) ( $series['start_book_id'] ?? '' ), $ids, true ) ? (string) $series['start_book_id'] : ( $ids[0] ?? '' ),
+			'retailer_links' => self::clean_links( $series['retailer_links'] ?? array() ),
 		);
 	}
 
@@ -1177,7 +1191,7 @@ class LorePort_Books {
 		foreach ( self::all_posts( self::SERIES_TYPE ) as $id => $post ) {
 			$data = get_post_meta( $post->ID, '_loreport_data', true );
 			if ( is_array( $data ) ) {
-				$series[ (string) $id ] = $data;
+				$series[ (string) $id ] = $data + array( 'retailer_links' => array() ); // Copies saved before 0.7.1.
 			}
 		}
 		uasort( $series, fn( $a, $b ) => array( $a['position'], $a['name'] ) <=> array( $b['position'], $b['name'] ) );
