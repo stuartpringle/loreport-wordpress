@@ -4,7 +4,7 @@ Tags: newsletter, email, signup form, mailing list, authors
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.7.6
+Stable tag: 0.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,7 +20,7 @@ Newsletter signup forms and your books for LorePort authors: signup block, opt-i
 * **No lost signups.** If LorePort can't be reached for a moment, signups wait on your site and are retried automatically.
 * **Spam protection** without captchas: a hidden field, a time check, a limit per visitor and per hour for the whole site, and the same address sent only once in ten minutes.
 * **Your books, from LorePort** (optional): your books and series copied to your site and kept up to date as you edit them in LorePort, shown in your theme's design with the "LorePort books" block, shortcodes or your theme's own templates: a grid of covers with buy buttons, one book, a series, or a whole book page with praise, a sample and a signup form.
-* **A popup** on every page or just some, opened by any button or menu link to `#loreport-popup`, or on its own after a delay (at most once a month per visitor). It closes with Escape or a click outside and takes its colours from your page.
+* **A popup** on every page or just some, opened by any button or menu link to `#loreport-popup`, or on its own: after a delay, and on computers optionally when the visitor moves to leave. It can show an image beside the form (a book cover from the Media Library, or one of your LorePort books), a description with *italics* for book titles, and a note under the form linking to your privacy policy. Phones and tablets have their own delay and wait for a later page of the visit (Google ranks pages lower when a popup covers them as soon as someone arrives from a search). After someone closes it, it stays away for a week; after they sign up (through any LorePort form on your site) or arrive from one of your LorePort newsletters, for a year or for good (all adjustable). It never opens on its own over pages you choose or pages with a signup form already, and **Preview the popup** shows it to you while it's still switched off. It works with page caching, closes with Escape or a click outside, and takes its colours from your page.
 * **LorePort inside WordPress:** your Dashboard, Newsletters (with surveys and polls, sections and layouts, and link clicks), Subscribers (with lists and signup links) and Books are LorePort's own pages, shown in the LorePort menu, so they're always the same as in LorePort. The menu itself comes from LorePort, so new pages appear without a plugin update. Plus a dashboard widget with the newest subscribers.
 
 You need a LorePort account on a plan with API access, and an API key with the "Read pen names, lists and tags" and "Send signups" permissions. To manage subscribers, lists and newsletters from WordPress, also give the key the "Show your Dashboard, Newsletters, Subscribers and Books inside your website" permission and enter your site's address on it.
@@ -76,6 +76,15 @@ Define `LOREPORT_API_URL` in wp-config.php, or use the `loreport_api_url` filter
 6. The Popup and comment form tab.
 
 == Changelog ==
+
+= 0.8.0 =
+* The popup can show an image beside the form (a Media Library image or a LorePort book's cover; small above the form on phones), keeps *italics*, **bold** and line breaks in its description, and can have a note under the form with a link to your privacy policy.
+* When it opens on its own: optionally when a visitor on a computer moves to leave the page; on phones and tablets after their own delay (30 seconds) and only from the second page of the visit; never over pages you choose, or pages that already have a LorePort signup form.
+* Separate "remember" times: after closing it (a week by default), and after signing up (a year, or for good). Signing up through any LorePort form on the site counts, and so does arriving from a link in one of your LorePort newsletters (LorePort adds utm_source=loreport to links to your own site).
+* "Preview the popup" (Settings → Popup) opens it on your home page straight away, even while it's off. Only admins see the preview.
+* "Ask for their first name" for the site-wide popup.
+* It never appears on 404 pages, feeds or embeds.
+* Forms are sent in the background again, as intended (they were always reloading the page).
 
 = 0.7.6 =
 * A key made for Books only shows as "Connected for Books", with what to add to use signup forms too.

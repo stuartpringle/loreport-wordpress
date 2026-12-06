@@ -68,3 +68,16 @@
 .loreport-key__replace { margin-top: .8em; }
 .loreport-key__replace summary { cursor: pointer; color: #2271b1; width: max-content; }
 .loreport-key__replace[open] summary { margin-bottom: .5em; }
+
+/* Settings → Popup: the chosen image, and the pages to skip. */
+.loreport-popup-image-preview img {
+	display: block;
+	max-width: 140px;
+	height: auto;
+	margin-bottom: 8px;
+	border-radius: 4px;
+}
+
+.loreport-popup-skip {
+	min-width: 20rem;
+}

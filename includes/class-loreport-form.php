@@ -16,6 +16,14 @@ class LorePort_Form {
 	/** Forms on this page so far, for stable IDs. */
 	private static int $count = 0;
 
+	/** Signup forms on this page itself (not in a popup), so the popup doesn't open over one. */
+	private static int $on_page = 0;
+
+	/** How many signup forms this page has shown so far (popups not counted). */
+	public static function rendered(): int {
+		return self::$on_page;
+	}
+
 	public static function init(): void {
 		add_shortcode( 'loreport_signup', array( __CLASS__, 'shortcode' ) );
 		// Assets first: the block names the form stylesheet (block.json "style"),
@@ -86,12 +94,22 @@ class LorePort_Form {
 	/**
 	 * The form's HTML.
 	 *
-	 * @param array $options listId, showName, buttonText, title, description, layout (stacked, inline), formStyle (card, plain).
+	 * @param array $options listId, showName, buttonText, title, description (em, strong and br
+	 *                       allowed), layout (stacked, inline), formStyle (card, plain); __preview
+	 *                       shows an admin's preview even before signups can work.
 	 */
 	public static function render( array $options ): string {
 		$list_id = LorePort_Settings::sanitize_list_id( (string) ( $options['listId'] ?? '' ) );
 		$list_id = '' !== $list_id ? $list_id : LorePort_Settings::default_list();
-		if ( ! LorePort_Settings::signups_ready() ) {
+		// An admin's popup preview shows the form even before it can work, so it can be
+		// set up first; the button stays off and says why.
+		$preview_only = ! empty( $options['__preview'] ) && current_user_can( 'manage_options' )
+			&& ( ! LorePort_Settings::signups_ready() || '' === $list_id );
+		if ( $preview_only ) {
+			$why = ! LorePort_Settings::signups_ready()
+				? __( 'Preview: this site\'s LorePort key can\'t add subscribers yet, so signing up here is off.', 'loreport' )
+				: __( 'Preview: choose a list for the popup before it can take signups.', 'loreport' );
+		} elseif ( ! LorePort_Settings::signups_ready() ) {
 			if ( ! current_user_can( 'manage_options' ) ) {
 				return '';
 			}
@@ -101,7 +119,7 @@ class LorePort_Form {
 
 			return '<p class="loreport-signup__setup">' . esc_html( $why ) . '</p>';
 		}
-		if ( '' === $list_id ) {
+		if ( '' === $list_id && ! $preview_only ) {
 			return current_user_can( 'manage_options' )
 				? '<p class="loreport-signup__setup">' . esc_html__( 'LorePort signup form: add your API key and choose a list under LorePort → Settings. (Only admins see this.)', 'loreport' ) . '</p>'
 				: '';
@@ -111,8 +129,11 @@ class LorePort_Form {
 		wp_enqueue_script( 'loreport-form' );
 
 		++self::$count;
+		if ( empty( $options['__popup'] ) ) {
+			++self::$on_page;
+		}
 		$form_id = 'loreport-signup-' . self::$count;
-		$list    = LorePort_Client::find_list( $list_id );
+		$list    = '' !== $list_id ? LorePort_Client::find_list( $list_id ) : null;
 		$consent = LorePort_Signups::consent_text( $list );
 		$button  = '' !== trim( (string) ( $options['buttonText'] ?? '' ) ) ? (string) $options['buttonText'] : __( 'Subscribe', 'loreport' );
 		$title   = trim( (string) ( $options['title'] ?? '' ) );
@@ -145,13 +166,13 @@ class LorePort_Form {
 							<p class="loreport-signup__title"><?php echo esc_html( $title ); ?></p>
 						<?php endif; ?>
 						<?php if ( '' !== $description ) : ?>
-							<p class="loreport-signup__description"><?php echo esc_html( $description ); ?></p>
+							<p class="loreport-signup__description"><?php echo wp_kses( $description, LorePort_Popup::FORMATTING ); ?></p>
 						<?php endif; ?>
 					</div>
 				<?php endif; ?>
 				<input type="hidden" name="action" value="loreport_signup">
 				<input type="hidden" name="loreport_form" value="<?php echo esc_attr( $form_id ); ?>">
-				<input type="hidden" name="loreport_token" value="<?php echo esc_attr( LorePort_Signups::token( $list_id ) ); ?>">
+				<input type="hidden" name="loreport_token" value="<?php echo esc_attr( $preview_only ? '' : LorePort_Signups::token( $list_id ) ); ?>">
 				<input type="hidden" name="loreport_page" value="<?php echo esc_attr( (string) get_queried_object_id() ); ?>">
 				<?php if ( ! empty( $options['__popup'] ) ) : ?>
 					<input type="hidden" name="loreport_where" value="popup">
@@ -178,8 +199,11 @@ class LorePort_Form {
 						</label>
 					</p>
 					<p class="loreport-signup__submit">
-						<button type="submit" class="loreport-signup__button wp-element-button"><span class="loreport-signup__button-text"><?php echo esc_html( $button ); ?></span></button>
+						<button type="submit" class="loreport-signup__button wp-element-button"<?php echo $preview_only ? ' disabled' : ''; ?>><span class="loreport-signup__button-text"><?php echo esc_html( $button ); ?></span></button>
 					</p>
+					<?php if ( $preview_only ) : ?>
+						<p class="loreport-signup__setup"><?php echo esc_html( $why ); ?></p>
+					<?php endif; ?>
 				</div>
 				<div class="loreport-signup__message<?php echo '' !== $status ? ( $good ? ' is-good' : ' is-bad' ) : ''; ?>" role="status" aria-live="polite">
 					<svg class="loreport-signup__check" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="11" fill="currentColor" opacity=".15"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>

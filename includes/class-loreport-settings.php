@@ -37,6 +37,7 @@ class LorePort_Settings {
 	public static function init(): void {
 		add_action( 'admin_init', array( __CLASS__, 'register' ) );
 		add_action( 'admin_init', array( __CLASS__, 'learn_readiness' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'popup_assets' ) );
 		add_action( 'admin_post_loreport_test_connection', array( __CLASS__, 'test_connection' ) );
 		add_action( 'admin_post_loreport_disconnect', array( __CLASS__, 'disconnect' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( LOREPORT_FILE ), array( __CLASS__, 'action_links' ) );
@@ -602,13 +603,39 @@ class LorePort_Settings {
 	 *
 	 * @param array $lists Lists from LorePort.
 	 */
+	/** The Popup tab's image picker (Media Library). */
+	public static function popup_assets( string $hook ): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only decides whether to load a script.
+		if ( ! str_contains( $hook, self::PAGE ) || 'popup' !== self::current_tab() ) {
+			return;
+		}
+		wp_enqueue_media();
+		wp_enqueue_script( 'loreport-popup-admin', LOREPORT_URL . 'assets/popup-admin.js', array(), LOREPORT_VERSION, true );
+	}
+
 	private static function render_popup_tab( array $lists ): void {
 		$popup = LorePort_Popup::settings();
+		$image = $popup['image_id'] > 0 ? wp_get_attachment_image_url( $popup['image_id'], 'medium' ) : '';
+		$books = LorePort_Books::enabled()
+			? get_posts(
+				array(
+					'post_type'   => LorePort_Books::BOOK_TYPE,
+					'post_status' => 'publish',
+					'numberposts' => 200,
+					'orderby'     => 'title',
+					'order'       => 'ASC',
+					'meta_query'  => array( array( 'key' => '_thumbnail_id' ) ), // phpcs:ignore WordPress.DB.SlowDBQuery -- a short admin list.
+				)
+			)
+			: array();
+		$pages = get_pages( array( 'sort_column' => 'post_title' ) );
 		?>
 		<form method="post" action="options.php">
 			<?php settings_fields( self::GROUPS['popup'] ); ?>
 			<h2><?php esc_html_e( 'Popup', 'loreport' ); ?></h2>
 			<p class="loreport-lead"><?php esc_html_e( 'A signup form that opens over the page. Any button or menu link that points to #loreport-popup opens it (in a Button block, set the link to #loreport-popup), and so does the [loreport_popup_button] shortcode.', 'loreport' ); ?></p>
+			<p><a class="button" href="<?php echo esc_url( LorePort_Popup::preview_url() ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Preview the popup', 'loreport' ); ?></a>
+				<span class="description"><?php esc_html_e( 'Opens your home page with the popup open, even while it\'s switched off. Only you see it. Save your changes first.', 'loreport' ); ?></span></p>
 			<table class="form-table" role="presentation">
 				<tr>
 					<th scope="row"><?php esc_html_e( 'On every page', 'loreport' ); ?></th>
@@ -624,24 +651,109 @@ class LorePort_Settings {
 				</tr>
 				<tr>
 					<th scope="row"><label for="loreport_popup_description"><?php esc_html_e( 'Description', 'loreport' ); ?></label></th>
-					<td><input type="text" id="loreport_popup_description" name="loreport_popup[description]" class="large-text" value="<?php echo esc_attr( $popup['description'] ); ?>" placeholder="<?php esc_attr_e( 'New books first, early chapters and the occasional giveaway.', 'loreport' ); ?>"></td>
+					<td>
+						<textarea id="loreport_popup_description" name="loreport_popup[description]" class="large-text" rows="2" placeholder="<?php esc_attr_e( 'New books first, early chapters and the occasional giveaway.', 'loreport' ); ?>"><?php echo esc_textarea( $popup['description'] ); ?></textarea>
+						<p class="description"><?php esc_html_e( 'You can use <em>italics</em> (for book titles), <strong>bold</strong> and <br> for a new line.', 'loreport' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Image', 'loreport' ); ?></th>
+					<td>
+						<input type="hidden" id="loreport-popup-image-id" name="loreport_popup[image_id]" value="<?php echo esc_attr( (string) $popup['image_id'] ); ?>">
+						<div id="loreport-popup-image-preview" class="loreport-popup-image-preview">
+							<?php if ( $image ) : ?>
+								<img src="<?php echo esc_url( $image ); ?>" alt="">
+							<?php endif; ?>
+						</div>
+						<button type="button" class="button" id="loreport-popup-image-choose" data-title="<?php esc_attr_e( 'The popup\'s image', 'loreport' ); ?>" data-button="<?php esc_attr_e( 'Use this image', 'loreport' ); ?>"><?php esc_html_e( 'Choose an image', 'loreport' ); ?></button>
+						<button type="button" class="button-link" id="loreport-popup-image-clear"<?php echo $image ? '' : ' hidden'; ?>><?php esc_html_e( 'No image', 'loreport' ); ?></button>
+						<?php if ( $books ) : ?>
+							<p><label for="loreport_popup_book"><?php esc_html_e( 'Or use a book\'s cover:', 'loreport' ); ?></label>
+								<select id="loreport_popup_book" name="loreport_popup[book_id]">
+									<option value="0"><?php esc_html_e( '— None —', 'loreport' ); ?></option>
+									<?php foreach ( $books as $book ) : ?>
+										<option value="<?php echo esc_attr( (string) $book->ID ); ?>" <?php selected( $popup['book_id'], $book->ID ); ?>><?php echo esc_html( get_the_title( $book ) ); ?></option>
+									<?php endforeach; ?>
+								</select></p>
+						<?php endif; ?>
+						<p class="description"><?php esc_html_e( 'Usually a book cover: beside the form on computers, small above it on phones.', 'loreport' ); ?><?php echo $books ? ' ' . esc_html__( 'A book\'s cover is used instead of the image when both are chosen.', 'loreport' ) : ''; ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'First name', 'loreport' ); ?></th>
+					<td><label><input type="checkbox" name="loreport_popup[show_name]" value="1" <?php checked( $popup['show_name'] ); ?>> <?php esc_html_e( 'Ask for their first name (optional for them)', 'loreport' ); ?></label></td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="loreport_popup_button"><?php esc_html_e( 'Button text', 'loreport' ); ?></label></th>
 					<td><input type="text" id="loreport_popup_button" name="loreport_popup[button]" class="regular-text" value="<?php echo esc_attr( $popup['button'] ); ?>" placeholder="<?php esc_attr_e( 'Subscribe', 'loreport' ); ?>"></td>
 				</tr>
 				<tr>
-					<th scope="row"><label for="loreport_popup_delay"><?php esc_html_e( 'Open on its own', 'loreport' ); ?></label></th>
+					<th scope="row"><label for="loreport_popup_note"><?php esc_html_e( 'Note under the form', 'loreport' ); ?></label></th>
 					<td>
-						<input type="number" id="loreport_popup_delay" name="loreport_popup[delay]" class="small-text" min="0" max="600" value="<?php echo esc_attr( (string) $popup['delay'] ); ?>"> <?php esc_html_e( 'seconds after the page loads (0: only when someone clicks a button)', 'loreport' ); ?>
-						<p class="description"><?php esc_html_e( 'Once someone closes it or signs up, it won\'t open on its own for them again for 30 days.', 'loreport' ); ?></p>
+						<input type="text" id="loreport_popup_note" name="loreport_popup[note]" class="large-text" value="<?php echo esc_attr( $popup['note'] ); ?>" placeholder="<?php esc_attr_e( 'No spam, ever. Read my {privacy policy}.', 'loreport' ); ?>">
+						<p class="description"><?php esc_html_e( 'Optional. Words in {curly brackets} link to:', 'loreport' ); ?>
+							<select name="loreport_popup[privacy_page]" aria-label="<?php esc_attr_e( 'The page the note links to', 'loreport' ); ?>">
+								<option value="0" <?php selected( $popup['privacy_page'], 0 ); ?>><?php esc_html_e( 'The site\'s privacy policy page (Settings → Privacy)', 'loreport' ); ?></option>
+								<option value="-1" <?php selected( $popup['privacy_page'], -1 ); ?>><?php esc_html_e( 'No link', 'loreport' ); ?></option>
+								<?php foreach ( $pages as $page ) : ?>
+									<option value="<?php echo esc_attr( (string) $page->ID ); ?>" <?php selected( $popup['privacy_page'], $page->ID ); ?>><?php echo esc_html( get_the_title( $page ) ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</p>
+					</td>
+				</tr>
+			</table>
+
+			<h3><?php esc_html_e( 'When it opens on its own', 'loreport' ); ?></h3>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><label for="loreport_popup_delay"><?php esc_html_e( 'On computers', 'loreport' ); ?></label></th>
+					<td>
+						<input type="number" id="loreport_popup_delay" name="loreport_popup[delay]" class="small-text" min="0" max="600" value="<?php echo esc_attr( (string) $popup['delay'] ); ?>"> <?php esc_html_e( 'seconds after the page loads (0: not on a timer)', 'loreport' ); ?>
+						<p><label><input type="checkbox" name="loreport_popup[exit_intent]" value="1" <?php checked( $popup['exit_intent'] ); ?>> <?php esc_html_e( 'Also when they move the mouse up to leave the page (after a few seconds)', 'loreport' ); ?></label></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="loreport_popup_touch_delay"><?php esc_html_e( 'On phones and tablets', 'loreport' ); ?></label></th>
+					<td>
+						<input type="number" id="loreport_popup_touch_delay" name="loreport_popup[touch_delay]" class="small-text" min="0" max="600" value="<?php echo esc_attr( (string) $popup['touch_delay'] ); ?>"> <?php esc_html_e( 'seconds after the page loads, from', 'loreport' ); ?>
+						<label class="screen-reader-text" for="loreport_popup_touch_views"><?php esc_html_e( 'Page of their visit', 'loreport' ); ?></label>
+						<select id="loreport_popup_touch_views" name="loreport_popup[touch_min_views]">
+							<?php for ( $n = 1; $n <= 5; $n++ ) : ?>
+								<option value="<?php echo esc_attr( (string) $n ); ?>" <?php selected( $popup['touch_min_views'], $n ); ?>><?php echo esc_html( 1 === $n ? __( 'the first page', 'loreport' ) : sprintf( /* translators: %d: 2, 3, 4... */ __( 'the page number %d', 'loreport' ), $n ) ); ?></option>
+							<?php endfor; ?>
+						</select> <?php esc_html_e( 'of their visit on', 'loreport' ); ?>
+						<p class="description"><?php esc_html_e( 'Google ranks pages lower when a popup covers them as soon as someone arrives from a search on a phone, so by default it waits for their second page.', 'loreport' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="loreport_popup_dismiss"><?php esc_html_e( 'After they close it', 'loreport' ); ?></label></th>
+					<td><?php esc_html_e( 'Not again for', 'loreport' ); ?> <input type="number" id="loreport_popup_dismiss" name="loreport_popup[dismiss_days]" class="small-text" min="0" max="3650" value="<?php echo esc_attr( (string) $popup['dismiss_days'] ); ?>"> <?php esc_html_e( 'days (0: it can open again on their next page)', 'loreport' ); ?></td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="loreport_popup_signed_up"><?php esc_html_e( 'After they sign up', 'loreport' ); ?></label></th>
+					<td>
+						<?php esc_html_e( 'Not again for', 'loreport' ); ?> <input type="number" id="loreport_popup_signed_up" name="loreport_popup[signed_up_days]" class="small-text" min="1" max="3650" value="<?php echo esc_attr( (string) $popup['signed_up_days'] ); ?>"> <?php esc_html_e( 'days', 'loreport' ); ?>
+						<label><input type="checkbox" name="loreport_popup[signed_up_always]" value="1" <?php checked( $popup['signed_up_always'] ); ?>> <?php esc_html_e( 'or never again', 'loreport' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Counts a signup through any LorePort form on this site, not only the popup, and a visit from a link in one of your LorePort newsletters.', 'loreport' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="loreport_popup_skip"><?php esc_html_e( 'Pages to skip', 'loreport' ); ?></label></th>
+					<td>
+						<select id="loreport_popup_skip" name="loreport_popup[skip_pages][]" multiple size="6" class="loreport-popup-skip">
+							<?php foreach ( $pages as $page ) : ?>
+								<option value="<?php echo esc_attr( (string) $page->ID ); ?>" <?php selected( in_array( $page->ID, $popup['skip_pages'], true ) ); ?>><?php echo esc_html( get_the_title( $page ) ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<p class="description"><?php esc_html_e( 'Hold Ctrl (⌘ on a Mac) to choose several. It never opens on its own on these, nor on any page that already has a LorePort signup form; buttons that open it still work there.', 'loreport' ); ?></p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><?php esc_html_e( 'On some pages only', 'loreport' ); ?></th>
 					<td>
-						<p><?php esc_html_e( 'Leave "On every page" off and put the shortcode on the pages you want. It takes the same options as above:', 'loreport' ); ?></p>
-						<p><code>[loreport_popup title="Join the newsletter" delay="20"]</code></p>
+						<p><?php esc_html_e( 'Leave "On every page" off and put the shortcode on the pages you want. It uses the settings above, and takes its own too:', 'loreport' ); ?></p>
+						<p><code>[loreport_popup title="Join the newsletter" delay="20" exit="yes"]</code></p>
 						<p><?php esc_html_e( 'A button that opens it:', 'loreport' ); ?> <code>[loreport_popup_button text="Get the newsletter"]</code></p>
 					</td>
 				</tr>

@@ -382,6 +382,63 @@ dialog.loreport-popup::backdrop {
 	font-size: 1.4em;
 }
 
+/* With an image (usually a book cover): beside the form, above it on phones. */
+dialog.loreport-popup--art {
+	width: min(44rem, calc(100vw - 2rem));
+}
+
+:where(.loreport-popup--art .loreport-popup__panel) {
+	display: flex;
+	gap: clamp(1rem, 3vw, 1.75rem);
+	align-items: center;
+}
+
+:where(.loreport-popup__art) {
+	flex: 0 0 min(220px, 36%);
+}
+
+:where(.loreport-popup__art picture) {
+	display: contents;
+}
+
+:where(.loreport-popup__image) {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: 4px;
+	box-shadow: 0 8px 24px rgb(0 0 0 / .25);
+}
+
+:where(.loreport-popup__body) {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+:where(.loreport-popup__note) {
+	margin: .75em 0 0;
+	font-size: .85em;
+	font-style: italic;
+	opacity: .8;
+}
+
+:where(.loreport-popup__note a) {
+	color: inherit;
+	text-decoration: underline;
+}
+
+@media (max-width: 600px) {
+	:where(.loreport-popup--art .loreport-popup__panel) {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	:where(.loreport-popup__art) {
+		flex: none;
+		align-self: center;
+		width: 110px;
+	}
+}
+
 :where(.loreport-popup__close) {
 	position: absolute;
 	top: .6rem;

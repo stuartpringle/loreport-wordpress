@@ -5,22 +5,58 @@
    button with data-loreport-open (optionally naming a popup's id) or a link
    to #loreport-popup, and optionally on their own after a delay. */
 ( function () {
-	var REMEMBER_DAYS = 30;
+	var DAY = 864e5;
+	var SIGNED_UP = 'loreport-signed-up';
+	var VIEWS = 'loreport-popup-views';
 
-	function remembered( id ) {
+	function read( store, key ) {
 		try {
-			var at = parseInt( window.localStorage.getItem( 'loreport-popup:' + id ) || '0', 10 );
-			return at > 0 && Date.now() - at < REMEMBER_DAYS * 864e5;
+			return window[ store ].getItem( key );
 		} catch ( e ) {
-			return false;
+			return null; // Storage blocked (private mode): the popup can open once per page.
 		}
 	}
 
-	function remember( id ) {
+	function write( store, key, value ) {
 		try {
-			window.localStorage.setItem( 'loreport-popup:' + id, String( Date.now() ) );
+			window[ store ].setItem( key, value );
 		} catch ( e ) {}
 	}
+
+	function days( dialog, name, fallback ) {
+		var n = parseInt( dialog.getAttribute( 'data-loreport-' + name ), 10 );
+		return isNaN( n ) ? fallback : n;
+	}
+
+	// Signed up (through any LorePort form on the site, or arriving from a LorePort
+	// newsletter): popups stay away for their "signed up" time, 0 meaning for good.
+	function markSignedUp() {
+		write( 'localStorage', SIGNED_UP, String( Date.now() ) );
+	}
+
+	function signedUp( dialog ) {
+		var at = parseInt( read( 'localStorage', SIGNED_UP ) || '0', 10 );
+		var keep = days( dialog, 'signed-up-days', 365 );
+		return at > 0 && ( keep === 0 || Date.now() - at < keep * DAY );
+	}
+
+	// Closed without signing up: away for its "closed" time (0: not remembered).
+	function dismissed( dialog ) {
+		var at = parseInt( read( 'localStorage', 'loreport-popup:' + dialog.id ) || '0', 10 );
+		var keep = days( dialog, 'dismiss-days', 7 );
+		return keep > 0 && at > 0 && Date.now() - at < keep * DAY;
+	}
+
+	function isPreview( dialog ) {
+		return dialog.hasAttribute( 'data-loreport-preview' );
+	}
+
+	( function () {
+		var query = window.location.search;
+		if ( /[?&]utm_source=loreport(&|$)/.test( query ) || /[?&]loreport_status=(pending|subscribed|already|queued)(&|$)/.test( query ) ) {
+			markSignedUp();
+		}
+	}() );
 
 	// A popup sits in the top layer, away from the page's backgrounds: borrow
 	// the nearest one, so light text on a dark site stays readable.
@@ -80,20 +116,80 @@
 		var dialog = event.target;
 		if ( dialog.classList && dialog.classList.contains( 'loreport-popup' ) ) {
 			document.documentElement.classList.remove( 'loreport-popup-open' );
-			remember( dialog.id ); // Closed or signed up: don't pop up on its own again for a while.
+			if ( ! isPreview( dialog ) && ! signedUp( dialog ) ) {
+				write( 'localStorage', 'loreport-popup:' + dialog.id, String( Date.now() ) );
+			}
 		}
 	}, true );
 
+	// The image is lazy-loaded, and a hidden image never loads: fetch it just
+	// before the popup can open, so it isn't blank when it does.
+	function warm( dialog ) {
+		var image = dialog.querySelector( 'img.loreport-popup__image' );
+		if ( image && image.loading === 'lazy' ) {
+			image.loading = 'eager';
+		}
+	}
+
+	function openOnItsOwn( dialog ) {
+		if ( ! document.querySelector( 'dialog[open]' ) && ! signedUp( dialog ) ) {
+			openPopup( dialog );
+		}
+	}
+
+	// Phones and tablets (no hover, a coarse pointer) wait longer, and only from
+	// the Nth page of the visit: Google counts a popup over the first page someone
+	// opens from search against the page.
+	var touch = window.matchMedia && window.matchMedia( '(hover: none), (pointer: coarse)' ).matches;
+	var finePointer = window.matchMedia && window.matchMedia( '(pointer: fine)' ).matches;
+	var views = 0;
+
 	function autoOpen() {
-		var dialogs = document.querySelectorAll( 'dialog.loreport-popup[data-loreport-delay]' );
+		var dialogs = document.querySelectorAll( 'dialog.loreport-popup' );
+		if ( ! dialogs.length ) {
+			return;
+		}
+		views = parseInt( read( 'sessionStorage', VIEWS ) || '0', 10 ) + 1;
+		write( 'sessionStorage', VIEWS, String( views ) );
+
 		Array.prototype.forEach.call( dialogs, function ( dialog ) {
-			var delay = parseInt( dialog.getAttribute( 'data-loreport-delay' ), 10 );
-			if ( delay > 0 && ! remembered( dialog.id ) ) {
+			if ( isPreview( dialog ) ) {
+				warm( dialog );
+				openPopup( dialog );
+				return;
+			}
+			var delay = days( dialog, 'delay', 0 );
+			var exit = dialog.hasAttribute( 'data-loreport-exit' );
+			if ( ( delay <= 0 && ! exit ) || signedUp( dialog ) || dismissed( dialog ) ) {
+				return;
+			}
+			if ( touch ) {
+				if ( views < days( dialog, 'touch-views', 2 ) ) {
+					return;
+				}
+				delay = days( dialog, 'touch-delay', 30 );
+				exit = false;
+			}
+			if ( delay > 0 ) {
 				window.setTimeout( function () {
-					if ( ! document.querySelector( 'dialog[open]' ) ) {
-						openPopup( dialog );
-					}
+					warm( dialog );
+				}, Math.max( 0, delay - 3 ) * 1000 );
+				window.setTimeout( function () {
+					openOnItsOwn( dialog );
 				}, delay * 1000 );
+			}
+			// Desktop exit intent: the pointer leaves through the top of the window,
+			// after a few seconds' grace.
+			if ( exit && finePointer ) {
+				window.setTimeout( function () {
+					warm( dialog );
+					document.addEventListener( 'mouseout', function leaving( event ) {
+						if ( ! event.relatedTarget && event.clientY <= 0 ) {
+							document.removeEventListener( 'mouseout', leaving );
+							openOnItsOwn( dialog );
+						}
+					} );
+				}, 3000 );
 			}
 		} );
 	}
@@ -118,7 +214,8 @@
 		var messageText = form.querySelector( '.loreport-signup__message-text' ) || message;
 		form.setAttribute( 'aria-busy', 'true' );
 
-		fetch( form.action, {
+		// getAttribute: the hidden field named "action" hides the form's own .action.
+		fetch( form.getAttribute( 'action' ), {
 			method: 'POST',
 			body: new FormData( form ),
 			headers: { Accept: 'application/json' },
@@ -133,10 +230,10 @@
 				message.className = 'loreport-signup__message ' + ( good ? 'is-good' : 'is-bad' );
 				if ( good && wrapper ) {
 					wrapper.classList.add( 'is-done' );
-					var dialog = form.closest( 'dialog.loreport-popup' );
-					if ( dialog ) {
-						remember( dialog.id );
-					}
+				}
+				// Signed up through any form on the site: popups stay away.
+				if ( good && ! form.closest( 'dialog[data-loreport-preview]' ) ) {
+					markSignedUp();
 				}
 			} )
 			.catch( function () {
