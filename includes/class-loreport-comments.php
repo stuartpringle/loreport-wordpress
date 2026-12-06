@@ -89,6 +89,7 @@ class LorePort_Comments {
 				'ip'           => $comment->comment_author_IP,
 				'user_agent'   => $comment->comment_agent,
 				'source'       => 'wordpress:comment:' . $comment->comment_post_ID,
+				'tags'         => $box['tags'],
 				'consent_text' => $box['label'],
 			)
 		);

@@ -68,6 +68,7 @@ class LorePort_Form {
 				'description' => '',
 				'layout'      => 'stacked',
 				'style'       => 'card',
+				'tag'         => '',
 			),
 			(array) $atts,
 			'loreport_signup'
@@ -82,6 +83,7 @@ class LorePort_Form {
 				'description' => (string) $atts['description'],
 				'layout'      => (string) $atts['layout'],
 				'formStyle'   => (string) $atts['style'],
+				'tags'        => (string) $atts['tag'],
 			)
 		);
 	}
@@ -94,7 +96,8 @@ class LorePort_Form {
 	/**
 	 * The form's HTML.
 	 *
-	 * @param array $options listId, showName, buttonText, title, description (em, strong and br
+	 * @param array $options listId, showName, buttonText, title, tags (comma-separated, for new
+	 *                       readers), description (em, strong and br
 	 *                       allowed), layout (stacked, inline), formStyle (card, plain); __preview
 	 *                       shows an admin's preview even before signups can work.
 	 */
@@ -172,7 +175,7 @@ class LorePort_Form {
 				<?php endif; ?>
 				<input type="hidden" name="action" value="loreport_signup">
 				<input type="hidden" name="loreport_form" value="<?php echo esc_attr( $form_id ); ?>">
-				<input type="hidden" name="loreport_token" value="<?php echo esc_attr( $preview_only ? '' : LorePort_Signups::token( $list_id ) ); ?>">
+				<input type="hidden" name="loreport_token" value="<?php echo esc_attr( $preview_only ? '' : LorePort_Signups::token( $list_id, $options['tags'] ?? array() ) ); ?>">
 				<input type="hidden" name="loreport_page" value="<?php echo esc_attr( (string) get_queried_object_id() ); ?>">
 				<?php if ( ! empty( $options['__popup'] ) ) : ?>
 					<input type="hidden" name="loreport_where" value="popup">

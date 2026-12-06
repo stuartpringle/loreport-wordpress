@@ -17,6 +17,7 @@ Newsletter signup forms and your books for LorePort authors: signup block, opt-i
 * **Signup form** as a block ("LorePort signup") or the `[loreport_signup]` shortcode. Choose the list, a heading and description, whether to ask for a name, the button text, a card or plain look, and a stacked or inline layout. It uses your theme's fonts, colours and button style, suits light and dark themes, and works without JavaScript.
 * **Consent done properly.** Signups are treated exactly like LorePort's own signup forms: if your list asks readers to confirm by email, they get the confirmation email, and LorePort records their consent (the wording, time, IP address and browser).
 * **Comment form and WooCommerce checkout checkboxes**, never ticked in advance, so commenters and customers can choose to join a list. Works with both the classic and the block checkout.
+* **Tags per form:** every form, the popup and both checkboxes can tag the readers who sign up through them (`[loreport_signup tag="soul-threads-ebook"]`, or "Tag new readers" in the block and settings). A "Gets a tag" automation in LorePort can then send them something, such as a free eBook. On lists that ask readers to confirm, it waits until they do. The tags are signed into the form, so visitors can't change them.
 * **No lost signups.** If LorePort can't be reached for a moment, signups wait on your site and are retried automatically.
 * **Spam protection** without captchas: a hidden field, a time check, a limit per visitor and per hour for the whole site, and the same address sent only once in ten minutes.
 * **Your books, from LorePort** (optional): your books and series copied to your site and kept up to date as you edit them in LorePort, shown in your theme's design with the "LorePort books" block, shortcodes or your theme's own templates: a grid of covers with buy buttons, one book, a series, or a whole book page with praise, a sample and a signup form.
@@ -83,6 +84,7 @@ Define `LOREPORT_API_URL` in wp-config.php, or use the `loreport_api_url` filter
 * Separate "remember" times: after closing it (a week by default), and after signing up (a year, or for good). Signing up through any LorePort form on the site counts, and so does arriving from a link in one of your LorePort newsletters (LorePort adds utm_source=loreport to links to your own site).
 * "Preview the popup" (Settings → Popup) opens it on your home page straight away, even while it's off. Only admins see the preview.
 * "Ask for their first name" for the site-wide popup.
+* Tags per form: "Tag new readers" on the popup, the signup block, the comment and checkout checkboxes, and `tag="..."` on `[loreport_signup]` and `[loreport_popup]`, so a LorePort "Gets a tag" automation can send them something (it waits until they confirm, where the list asks).
 * It never appears on 404 pages, feeds or embeds.
 * Forms are sent in the background again, as intended (they were always reloading the page).
 

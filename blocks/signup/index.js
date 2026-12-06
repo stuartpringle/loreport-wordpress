@@ -52,7 +52,8 @@
 							{ label: __( 'Inline (email and button on one line)', 'loreport' ), value: 'inline' },
 						], onChange: function ( v ) { set( { layout: v } ); } } ),
 						el( ToggleControl, { label: __( 'Ask for their name', 'loreport' ), checked: a.showName, onChange: function ( v ) { set( { showName: v } ); } } ),
-						el( TextControl, { label: __( 'Button text', 'loreport' ), placeholder: __( 'Subscribe', 'loreport' ), value: a.buttonText, onChange: function ( v ) { set( { buttonText: v } ); } } )
+						el( TextControl, { label: __( 'Button text', 'loreport' ), placeholder: __( 'Subscribe', 'loreport' ), value: a.buttonText, onChange: function ( v ) { set( { buttonText: v } ); } } ),
+						el( TextControl, { label: __( 'Tag new readers (optional)', 'loreport' ), help: __( 'Separated by commas. A "Gets a tag" automation in LorePort can send them something; on lists that ask readers to confirm, it waits until they do.', 'loreport' ), value: a.tags, onChange: function ( v ) { set( { tags: v } ); } } )
 					)
 				),
 				el( 'div', { style: { pointerEvents: 'none' } },

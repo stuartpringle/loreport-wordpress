@@ -50,6 +50,7 @@ class LorePort_Popup {
 			'title'            => '',
 			'description'      => '',
 			'button'           => '',
+			'tags'             => '',
 			'show_name'        => true,
 			'image_id'         => 0,
 			'book_id'          => 0,
@@ -92,6 +93,7 @@ class LorePort_Popup {
 			'title'            => sanitize_text_field( (string) $value['title'] ),
 			'description'      => trim( wp_kses( (string) $value['description'], self::FORMATTING ) ),
 			'button'           => sanitize_text_field( (string) $value['button'] ),
+			'tags'             => implode( ', ', LorePort_Signups::clean_tags( (string) $value['tags'] ) ),
 			'show_name'        => ! empty( $value['show_name'] ),
 			'image_id'         => absint( $value['image_id'] ),
 			'book_id'          => absint( $value['book_id'] ),
@@ -133,6 +135,7 @@ class LorePort_Popup {
 			'title'      => '' !== $settings['title'] ? $settings['title'] : __( 'Join the newsletter', 'loreport' ),
 			'buttonText' => $settings['button'],
 			'showName'   => $settings['show_name'],
+			'tags'       => $settings['tags'],
 		) + self::options_from( $settings );
 		// Pages to skip, and pages that already have a signup form: it's still
 		// there for buttons that open it, but never opens on its own.
@@ -180,7 +183,7 @@ class LorePort_Popup {
 
 	/**
 	 * [loreport_popup list="..." title="..." description="..." button="..." name="no" delay="20"
-	 *  exit="yes" image="123" note="..." id="..."]
+	 *  exit="yes" image="123" note="..." tag="ebook, soul-threads" id="..."]
 	 *
 	 * The description, image, note and the remembering and phone timing come
 	 * from the site-wide popup's settings unless given. It opens on its own
@@ -201,6 +204,7 @@ class LorePort_Popup {
 				'exit'        => '',
 				'image'       => '',
 				'note'        => '',
+				'tag'         => '',
 			),
 			(array) $atts,
 			'loreport_popup'
@@ -215,6 +219,7 @@ class LorePort_Popup {
 			'showName'    => ! $no( $atts['name'] ),
 			'delay'       => (int) $atts['delay'],
 			'exit_intent' => '' !== $atts['exit'] && ! $no( $atts['exit'] ),
+			'tags'        => (string) $atts['tag'],
 			'preview'     => false,
 		) + self::options_from( self::settings() );
 		if ( '' !== trim( (string) $atts['description'] ) ) {

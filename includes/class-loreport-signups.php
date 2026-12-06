@@ -67,7 +67,23 @@ class LorePort_Signups {
 	 *
 	 * @param array $signup email, list_id, and optionally name, ip, user_agent, source, consent_text.
 	 */
+	/**
+	 * Tags for new readers, from a comma-separated setting or a list: at most 10,
+	 * each at most 64 characters (LorePort's limits), without "|" (the token's separator).
+	 *
+	 * @param string|array $tags Tags.
+	 * @return list<string>
+	 */
+	public static function clean_tags( $tags ): array {
+		$tags = is_array( $tags ) ? $tags : explode( ',', (string) $tags );
+		$tags = array_map( fn ( $tag ) => mb_substr( trim( str_replace( '|', '', sanitize_text_field( (string) $tag ) ) ), 0, 64 ), $tags );
+
+		return array_slice( array_values( array_unique( array_filter( $tags, 'strlen' ) ) ), 0, 10 );
+	}
+
 	private static function clean( array $signup ): array {
+		$tags = self::clean_tags( $signup['tags'] ?? array() );
+
 		return array_filter(
 			array(
 				'email'        => sanitize_email( (string) ( $signup['email'] ?? '' ) ),
@@ -77,6 +93,8 @@ class LorePort_Signups {
 				'user_agent'   => isset( $signup['user_agent'] ) ? mb_substr( (string) $signup['user_agent'], 0, 500 ) : null,
 				'source'       => isset( $signup['source'] ) ? mb_substr( (string) $signup['source'], 0, 100 ) : null,
 				'consent_text' => isset( $signup['consent_text'] ) ? mb_substr( (string) $signup['consent_text'], 0, 1000 ) : null,
+				// Held in LorePort until the reader confirms, like any automation they start.
+				'tags'         => $tags ? $tags : null,
 			),
 			fn( $value ) => null !== $value && '' !== $value
 		);
@@ -269,17 +287,22 @@ class LorePort_Signups {
 	}
 
 	/**
-	 * Form tokens carry the list and when the form was shown, signed so the
-	 * list can't be swapped and bots that post instantly can be spotted.
+	 * Form tokens carry the list, when the form was shown and the form's tags,
+	 * signed so the list and tags can't be changed (a tag can start an
+	 * automation) and bots that post instantly can be spotted.
 	 * No nonce: nonces go stale on cached pages.
+	 *
+	 * @param string       $list_id The list.
+	 * @param string|array $tags    Tags for new readers.
 	 */
-	public static function token( string $list_id ): string {
-		$payload = $list_id . '|' . time();
+	public static function token( string $list_id, $tags = array() ): string {
+		$tags    = self::clean_tags( $tags );
+		$payload = $list_id . '|' . time() . ( $tags ? '|' . implode( ',', $tags ) : '' );
 
 		return rtrim( strtr( base64_encode( $payload ), '+/', '-_' ), '=' ) . '.' . substr( wp_hash( 'loreport-form|' . $payload ), 0, 20 );
 	}
 
-	/** @return array{list_id: string, shown_at: int}|null */
+	/** @return array{list_id: string, shown_at: int, tags: list<string>}|null */
 	public static function read_token( string $token ): ?array {
 		$parts = explode( '.', $token, 2 );
 		if ( 2 !== count( $parts ) ) {
@@ -291,13 +314,14 @@ class LorePort_Signups {
 		}
 		$fields = explode( '|', $payload );
 
-		if ( 2 !== count( $fields ) || time() - (int) $fields[1] > self::TOKEN_DAYS * DAY_IN_SECONDS ) {
+		if ( ! in_array( count( $fields ), array( 2, 3 ), true ) || time() - (int) $fields[1] > self::TOKEN_DAYS * DAY_IN_SECONDS ) {
 			return null; // An old form: the reader is asked to reload the page.
 		}
 
 		return array(
 			'list_id'  => $fields[0],
 			'shown_at' => (int) $fields[1],
+			'tags'     => self::clean_tags( $fields[2] ?? '' ),
 		);
 	}
 
@@ -338,6 +362,7 @@ class LorePort_Signups {
 					// LorePort's automations can start "only through the website's popup" or "its other forms".
 					'source'       => $popup ? 'wordpress:popup' : 'wordpress:form' . ( $page ? ':' . $page : '' ),
 					'consent_text' => self::consent_text( $list ),
+					'tags'         => $token['tags'],
 				)
 			);
 			if ( in_array( $status, array( 'pending', 'subscribed', 'already', 'queued' ), true ) ) {

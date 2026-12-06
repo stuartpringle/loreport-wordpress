@@ -136,6 +136,7 @@ class LorePort_WooCommerce {
 				'ip'           => $order->get_customer_ip_address(),
 				'user_agent'   => $order->get_customer_user_agent(),
 				'source'       => 'wordpress:woocommerce:' . $order->get_id(),
+				'tags'         => $box['tags'],
 				'consent_text' => $box['label'],
 			)
 		);

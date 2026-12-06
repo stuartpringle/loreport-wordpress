@@ -101,6 +101,7 @@ class LorePort_Settings {
 			'enabled' => ! empty( $saved['enabled'] ),
 			'list'    => (string) ( $saved['list'] ?? '' ),
 			'label'   => '' !== trim( (string) ( $saved['label'] ?? '' ) ) ? (string) $saved['label'] : __( 'Email me news about new books, releases and extras. I can unsubscribe at any time.', 'loreport' ),
+			'tags'    => (string) ( $saved['tags'] ?? '' ),
 		);
 	}
 
@@ -226,7 +227,13 @@ class LorePort_Settings {
 			'enabled' => ! empty( $value['enabled'] ),
 			'list'    => self::sanitize_list_id( $value['list'] ?? '' ),
 			'label'   => sanitize_text_field( (string) ( $value['label'] ?? '' ) ),
+			'tags'    => implode( ', ', LorePort_Signups::clean_tags( (string) ( $value['tags'] ?? '' ) ) ),
 		);
+	}
+
+	/** What tags on a form do, under each "Tag new readers" field. */
+	private static function tags_help(): void {
+		echo '<p class="description">' . esc_html__( 'Optional, separated by commas. Readers who sign up here get these tags in LorePort, so a "Gets a tag" automation can send them something (a free eBook, say). On lists that ask readers to confirm, it waits until they do.', 'loreport' ) . '</p>';
 	}
 
 	/**
@@ -688,6 +695,13 @@ class LorePort_Settings {
 					<td><input type="text" id="loreport_popup_button" name="loreport_popup[button]" class="regular-text" value="<?php echo esc_attr( $popup['button'] ); ?>" placeholder="<?php esc_attr_e( 'Subscribe', 'loreport' ); ?>"></td>
 				</tr>
 				<tr>
+					<th scope="row"><label for="loreport_popup_tags"><?php esc_html_e( 'Tag new readers', 'loreport' ); ?></label></th>
+					<td>
+						<input type="text" id="loreport_popup_tags" name="loreport_popup[tags]" class="regular-text" value="<?php echo esc_attr( $popup['tags'] ); ?>" placeholder="<?php esc_attr_e( 'soul-threads-ebook', 'loreport' ); ?>">
+						<?php self::tags_help(); ?>
+					</td>
+				</tr>
+				<tr>
 					<th scope="row"><label for="loreport_popup_note"><?php esc_html_e( 'Note under the form', 'loreport' ); ?></label></th>
 					<td>
 						<input type="text" id="loreport_popup_note" name="loreport_popup[note]" class="large-text" value="<?php echo esc_attr( $popup['note'] ); ?>" placeholder="<?php esc_attr_e( 'No spam, ever. Read my {privacy policy}.', 'loreport' ); ?>">
@@ -810,6 +824,10 @@ class LorePort_Settings {
 			<tr>
 				<th scope="row"><label for="loreport_<?php echo esc_attr( $where ); ?>_label"><?php esc_html_e( 'Checkbox wording', 'loreport' ); ?></label></th>
 				<td><input type="text" id="loreport_<?php echo esc_attr( $where ); ?>_label" name="loreport_<?php echo esc_attr( $where ); ?>[label]" class="large-text" value="<?php echo esc_attr( $box['label'] ); ?>"></td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="loreport_<?php echo esc_attr( $where ); ?>_tags"><?php esc_html_e( 'Tag new readers', 'loreport' ); ?></label></th>
+				<td><input type="text" id="loreport_<?php echo esc_attr( $where ); ?>_tags" name="loreport_<?php echo esc_attr( $where ); ?>[tags]" class="regular-text" value="<?php echo esc_attr( $box['tags'] ); ?>"><?php self::tags_help(); ?></td>
 			</tr>
 		</table>
 		<?php
