@@ -4,7 +4,7 @@ Tags: newsletter, email, signup form, mailing list, authors
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.7.3
+Stable tag: 0.7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -76,6 +76,9 @@ Define `LOREPORT_API_URL` in wp-config.php, or use the `loreport_api_url` filter
 6. The Popup and comment form tab.
 
 == Changelog ==
+
+= 0.7.4 =
+* Fix: "Edit in LorePort" on the books list did nothing when the API key can't show LorePort's pages inside WordPress (a books-only key). It now opens the book in LorePort, in a new tab.
 
 = 0.7.3 =
 * Books: books that are drafts in LorePort (a new book is a draft until you mark it Ready) don't show on your site: not in the grid, the featured book, series or book pages. The site's list of books marks them.

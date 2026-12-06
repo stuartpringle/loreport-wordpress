@@ -29,9 +29,35 @@ class LorePort_Books_Admin {
 		}
 	}
 
-	/** Where LorePort's editor for a book opens: inside WordPress (embedded mode). */
+	/**
+	 * Where LorePort's editor for a book opens: inside WordPress (embedded
+	 * mode) when the key can show LorePort's pages, else on LorePort itself.
+	 * (A books-only key has no pages here: its link came back to this list.)
+	 */
 	public static function edit_url( string $book_id ): string {
-		return LorePort_Admin::url( '/books/' . $book_id );
+		if ( self::edits_here() ) {
+			return LorePort_Admin::url( '/books/' . $book_id );
+		}
+
+		return LorePort_Client::base_url() . '/books/' . rawurlencode( $book_id );
+	}
+
+	/** Whether LorePort's book editor opens inside WordPress. */
+	public static function edits_here(): bool {
+		return in_array( 'books', LorePort_Admin::sections(), true );
+	}
+
+	/** The "Edit in LorePort" link, in a new tab when it leaves WordPress. */
+	private static function edit_link( string $book_id, string $class = '' ): string {
+		$here = self::edits_here();
+
+		return sprintf(
+			'<a%s href="%s"%s>%s</a>',
+			'' !== $class ? ' class="' . esc_attr( $class ) . '"' : '',
+			esc_url( self::edit_url( $book_id ) ),
+			$here ? '' : ' target="_blank" rel="noopener"',
+			esc_html__( 'Edit in LorePort', 'loreport' ) . ( $here ? '' : ' <span aria-hidden="true">&#8599;</span><span class="screen-reader-text">' . esc_html__( '(opens in a new tab)', 'loreport' ) . '</span>' )
+		);
 	}
 
 	/**
@@ -77,7 +103,7 @@ class LorePort_Books_Admin {
 				echo esc_html( implode( ', ', wp_list_pluck( loreport_book_buttons( $book ), 'label' ) ) ?: '—' );
 				break;
 			case 'loreport_edit':
-				printf( '<a class="button" href="%s">%s</a>', esc_url( self::edit_url( $book['id'] ) ), esc_html__( 'Edit in LorePort', 'loreport' ) );
+				echo self::edit_link( (string) $book['id'], 'button' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in edit_link().
 				break;
 		}
 	}
@@ -94,7 +120,7 @@ class LorePort_Books_Admin {
 		}
 		$id = (string) get_post_meta( $post->ID, LorePort_Books::ID_META, true );
 
-		return array( 'loreport_edit' => '<a href="' . esc_url( self::edit_url( $id ) ) . '">' . esc_html__( 'Edit in LorePort', 'loreport' ) . '</a>' );
+		return array( 'loreport_edit' => self::edit_link( $id ) );
 	}
 
 	/** Above the list: where these come from. */
