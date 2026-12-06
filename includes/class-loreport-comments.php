@@ -19,7 +19,7 @@ class LorePort_Comments {
 	const META = '_loreport_subscribe';
 
 	public static function init(): void {
-		if ( ! LorePort_Settings::enabled( 'comments' ) ) {
+		if ( ! LorePort_Settings::enabled( 'comments' ) || ! LorePort_Settings::signups_ready() ) {
 			return;
 		}
 		add_filter( 'comment_form_submit_field', array( __CLASS__, 'field' ) );

@@ -36,6 +36,7 @@ class LorePort_Settings {
 
 	public static function init(): void {
 		add_action( 'admin_init', array( __CLASS__, 'register' ) );
+		add_action( 'admin_init', array( __CLASS__, 'learn_readiness' ) );
 		add_action( 'admin_post_loreport_test_connection', array( __CLASS__, 'test_connection' ) );
 		add_action( 'admin_post_loreport_disconnect', array( __CLASS__, 'disconnect' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( LOREPORT_FILE ), array( __CLASS__, 'action_links' ) );
@@ -43,6 +44,34 @@ class LorePort_Settings {
 
 	public static function api_key(): string {
 		return (string) get_option( 'loreport_api_key', '' );
+	}
+
+	/** Remembers whether the key can send signups (lists:read and signups:write), from the last check. */
+	const SIGNUPS_READY = 'loreport_signups_ready';
+
+	/**
+	 * Whether forms, the popup and the opt-in checkboxes can work: a key is saved
+	 * and, as far as the last check knows, it has the signup permissions. A key
+	 * for Books only keeps them all hidden from visitors. Safe to call before
+	 * translations load.
+	 */
+	public static function signups_ready(): bool {
+		return '' !== self::api_key() && '0' !== (string) get_option( self::SIGNUPS_READY, '1' );
+	}
+
+	/**
+	 * Once, in the admin, for a key whose permissions haven't been checked yet
+	 * (a site updated from an older version, or a new key): ask LorePort.
+	 */
+	public static function learn_readiness(): void {
+		if ( '' !== self::api_key() && false === get_option( self::SIGNUPS_READY ) && false === get_transient( 'loreport_status' ) && current_user_can( 'manage_options' ) && ! wp_doing_ajax() ) {
+			self::remember_status( self::check() );
+		}
+	}
+
+	/** The LorePort names of the permissions signups need, for messages. */
+	public static function signup_permission_names(): string {
+		return __( '"Read pen names, lists and tags" (lists:read) and "Send signups" (signups:write)', 'loreport' );
 	}
 
 	public static function default_list(): string {
@@ -89,9 +118,11 @@ class LorePort_Settings {
 		$tabs = array(
 			'information' => __( 'Information', 'loreport' ),
 			'popup'       => __( 'Popup and comment form', 'loreport' ),
-			'woocommerce' => __( 'WooCommerce', 'loreport' ),
 			'books'       => __( 'Books', 'loreport' ),
 		);
+		if ( class_exists( 'WooCommerce' ) ) {
+			$tabs = array_slice( $tabs, 0, 2, true ) + array( 'woocommerce' => __( 'WooCommerce', 'loreport' ) ) + $tabs;
+		}
 		// Only on sites with MailPoet (D-040).
 		if ( LorePort_Import::available() ) {
 			$tabs['import'] = __( 'Import from MailPoet', 'loreport' );
@@ -176,6 +207,7 @@ class LorePort_Settings {
 		LorePort_Client::forget_lists();
 		delete_transient( 'loreport_status' );
 		delete_transient( LorePort_Admin::MENU_CACHE );
+		delete_option( self::SIGNUPS_READY );
 
 		return $value;
 	}
@@ -261,6 +293,22 @@ class LorePort_Settings {
 			$account   = (string) ( $response['body']['data']['account']['name'] ?? '' );
 			$abilities = (array) ( $response['body']['data']['key']['abilities'] ?? array() );
 			$missing   = array_diff( self::needed(), $abilities );
+			$signups   = array_values( array_diff( self::NEEDED, $abilities ) );
+			update_option( self::SIGNUPS_READY, array() === $signups ? '1' : '0', true );
+
+			// A key made for Books only is a valid setup, not a fault.
+			if ( array() !== $signups && in_array( 'books:read', $abilities, true ) && array_values( $missing ) === $signups ) {
+				return array(
+					'state'   => 'books',
+					'account' => $account,
+					'message' => sprintf(
+						/* translators: 1: the LorePort account's name, 2: permission names */
+						__( 'Connected to LorePort as %1$s, for Books. To use signup forms, the popup and newsletter checkboxes too, make a new key in LorePort with %2$s as well, and paste it here.', 'loreport' ),
+						$account,
+						self::signup_permission_names()
+					),
+				);
+			}
 
 			return array(
 				'state'   => array() === $missing ? 'connected' : 'permissions',
@@ -313,7 +361,7 @@ class LorePort_Settings {
 	}
 
 	private static function remember_status( array $status ): array {
-		set_transient( 'loreport_status', $status, 'connected' === $status['state'] ? 10 * MINUTE_IN_SECONDS : MINUTE_IN_SECONDS );
+		set_transient( 'loreport_status', $status, in_array( $status['state'], array( 'connected', 'books' ), true ) ? 10 * MINUTE_IN_SECONDS : MINUTE_IN_SECONDS );
 
 		return $status;
 	}
@@ -326,14 +374,14 @@ class LorePort_Settings {
 		check_admin_referer( 'loreport_test_connection' );
 
 		$status = self::remember_status( self::check() );
-		if ( 'connected' === $status['state'] ) {
+		if ( in_array( $status['state'], array( 'connected', 'books' ), true ) ) {
 			LorePort_Client::forget_lists();
 			delete_transient( LorePort_Admin::MENU_CACHE );
 		}
 		set_transient(
 			'loreport_test_result_' . get_current_user_id(),
 			array(
-				'ok'      => 'connected' === $status['state'],
+				'ok'      => in_array( $status['state'], array( 'connected', 'books' ), true ),
 				'message' => $status['message'],
 			),
 			MINUTE_IN_SECONDS
@@ -351,6 +399,7 @@ class LorePort_Settings {
 	private static function status_badge( array $status ): void {
 		$labels = array(
 			'connected'   => __( 'Connected', 'loreport' ),
+			'books'       => __( 'Connected for Books', 'loreport' ),
 			'permissions' => __( 'Connected, missing permissions', 'loreport' ),
 			'rejected'    => __( 'Key not accepted', 'loreport' ),
 			'unreachable' => __( 'Can\'t reach LorePort', 'loreport' ),
@@ -358,6 +407,7 @@ class LorePort_Settings {
 		);
 		$tone   = array(
 			'connected'   => 'good',
+			'books'       => 'good',
 			'permissions' => 'warn',
 			'rejected'    => 'bad',
 			'unreachable' => 'warn',
@@ -420,6 +470,9 @@ class LorePort_Settings {
 						)
 					) . '</p></div>';
 				}
+				if ( '' !== $key && in_array( $tab, array( 'information', 'popup', 'woocommerce' ), true ) && ! self::signups_ready() ) {
+					self::render_signups_notice();
+				}
 				switch ( $tab ) {
 					case 'popup':
 						self::render_popup_tab( $lists );
@@ -443,6 +496,40 @@ class LorePort_Settings {
 			</div>
 		</div>
 		<?php
+	}
+
+	/** On the signup tabs, while the key can't send signups: why nothing shows yet. */
+	private static function render_signups_notice(): void {
+		echo '<div class="notice notice-info inline"><p>' . wp_kses_post(
+			sprintf(
+				/* translators: 1: permission names, 2: link to LorePort's API settings, 3: link to the Connection tab */
+				__( 'This key can\'t add subscribers yet. These settings are saved, but forms, the popup and the opt-in checkboxes stay hidden until the key has %1$s. Make a new key with them under <a href="%2$s" target="_blank" rel="noopener">Settings → API and webhooks</a> in LorePort, and paste it on the <a href="%3$s">Connection</a> tab.', 'loreport' ),
+				esc_html( self::signup_permission_names() ),
+				esc_url( LorePort_Client::base_url() . '/settings/api' ),
+				esc_url( self::url( 'connection' ) )
+			)
+		) . '</p></div>';
+	}
+
+	/**
+	 * A switch that puts something on the site. While the key can't send signups
+	 * it's shown but can't be changed, with the reason, and keeps its saved value.
+	 *
+	 * @param string $name  The field's name.
+	 * @param bool   $on    Its saved value.
+	 * @param string $label Its label.
+	 */
+	private static function go_live_switch( string $name, bool $on, string $label ): void {
+		if ( self::signups_ready() ) {
+			printf( '<label><input type="checkbox" name="%1$s" value="1" %2$s> %3$s</label>', esc_attr( $name ), checked( $on, true, false ), esc_html( $label ) );
+
+			return;
+		}
+		if ( $on ) {
+			printf( '<input type="hidden" name="%s" value="1">', esc_attr( $name ) );
+		}
+		printf( '<label><input type="checkbox" disabled %1$s> %2$s</label>', checked( $on, true, false ), esc_html( $label ) );
+		echo '<p class="description">' . esc_html__( 'Available once the key can add subscribers (see above).', 'loreport' ) . '</p>';
 	}
 
 	/**
@@ -525,7 +612,7 @@ class LorePort_Settings {
 			<table class="form-table" role="presentation">
 				<tr>
 					<th scope="row"><?php esc_html_e( 'On every page', 'loreport' ); ?></th>
-					<td><label><input type="checkbox" name="loreport_popup[enabled]" value="1" <?php checked( $popup['enabled'] ); ?>> <?php esc_html_e( 'Add the popup to every page of the site', 'loreport' ); ?></label></td>
+					<td><?php self::go_live_switch( 'loreport_popup[enabled]', (bool) $popup['enabled'], __( 'Add the popup to every page of the site', 'loreport' ) ); ?></td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="loreport_popup_list"><?php esc_html_e( 'List', 'loreport' ); ?></label></th>
@@ -600,8 +687,7 @@ class LorePort_Settings {
 			<tr>
 				<th scope="row"><?php esc_html_e( 'Opt-in checkbox', 'loreport' ); ?></th>
 				<td>
-					<label><input type="checkbox" name="loreport_<?php echo esc_attr( $where ); ?>[enabled]" value="1" <?php checked( $box['enabled'] ); ?>>
-						<?php echo 'comments' === $where ? esc_html__( 'Offer a newsletter checkbox on the comment form', 'loreport' ) : esc_html__( 'Offer a newsletter checkbox at checkout', 'loreport' ); ?></label>
+					<?php self::go_live_switch( 'loreport_' . $where . '[enabled]', $box['enabled'], 'comments' === $where ? __( 'Offer a newsletter checkbox on the comment form', 'loreport' ) : __( 'Offer a newsletter checkbox at checkout', 'loreport' ) ); ?>
 					<p class="description"><?php esc_html_e( 'It\'s never ticked in advance: anti-spam laws require people to choose it themselves.', 'loreport' ); ?></p>
 				</td>
 			</tr>

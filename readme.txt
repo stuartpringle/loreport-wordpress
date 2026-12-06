@@ -4,7 +4,7 @@ Tags: newsletter, email, signup form, mailing list, authors
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.7.5
+Stable tag: 0.7.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -76,6 +76,12 @@ Define `LOREPORT_API_URL` in wp-config.php, or use the `loreport_api_url` filter
 6. The Popup and comment form tab.
 
 == Changelog ==
+
+= 0.7.6 =
+* A key made for Books only shows as "Connected for Books", with what to add to use signup forms too.
+* While the key can't add subscribers, forms, the popup and the opt-in checkboxes stay hidden from visitors. Their settings tabs say why and can still be filled in; the switches that put them on the site wait until the key can.
+* The WooCommerce tab only shows when WooCommerce is active.
+* Import from MailPoet lists every permission it needs (imports:write and lists:read).
 
 = 0.7.5 =
 * Signups through the popup are labelled as coming from the popup, so a LorePort automation can start "only through your website's popup" (for example, to send a free eBook to readers who signed up there).

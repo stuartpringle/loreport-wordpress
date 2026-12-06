@@ -91,7 +91,17 @@ class LorePort_Form {
 	public static function render( array $options ): string {
 		$list_id = LorePort_Settings::sanitize_list_id( (string) ( $options['listId'] ?? '' ) );
 		$list_id = '' !== $list_id ? $list_id : LorePort_Settings::default_list();
-		if ( '' === LorePort_Settings::api_key() || '' === $list_id ) {
+		if ( ! LorePort_Settings::signups_ready() ) {
+			if ( ! current_user_can( 'manage_options' ) ) {
+				return '';
+			}
+			$why = '' === LorePort_Settings::api_key()
+				? __( 'LorePort signup form: add your API key and choose a list under LorePort → Settings. (Only admins see this.)', 'loreport' )
+				: __( 'LorePort signup form: this site\'s key can\'t add subscribers yet, so visitors don\'t see this form. See LorePort → Settings. (Only admins see this.)', 'loreport' );
+
+			return '<p class="loreport-signup__setup">' . esc_html( $why ) . '</p>';
+		}
+		if ( '' === $list_id ) {
 			return current_user_can( 'manage_options' )
 				? '<p class="loreport-signup__setup">' . esc_html__( 'LorePort signup form: add your API key and choose a list under LorePort → Settings. (Only admins see this.)', 'loreport' ) . '</p>'
 				: '';

@@ -60,11 +60,13 @@ class LorePort_Import {
 	public static function render_tab( array $loreport_lists ): void {
 		$response  = LorePort_Client::request( 'GET', 'me' );
 		$abilities = (array) ( $response['body']['data']['key']['abilities'] ?? array() );
-		if ( 200 === $response['status'] && ! in_array( 'imports:write', $abilities, true ) ) {
+		$missing   = array_diff( array( 'imports:write', 'lists:read' ), $abilities );
+		if ( 200 === $response['status'] && array() !== $missing ) {
 			echo '<div class="notice notice-warning inline"><p>';
 			printf(
-				/* translators: %s: link to LorePort's API settings */
-				esc_html__( 'To import, this site\'s LorePort key needs the "Import from another newsletter service" permission (imports:write). Edit the key, or make a new one, under %s.', 'loreport' ),
+				/* translators: 1: permission names, 2: link to LorePort's API settings */
+				esc_html__( 'To import, this site\'s LorePort key needs these permissions: %1$s. Make a new key with them under %2$s (a key\'s permissions can\'t be changed), and paste it on the Connection tab.', 'loreport' ),
+				esc_html( implode( ', ', $missing ) ),
 				'<a href="' . esc_url( LorePort_Client::base_url() . '/settings/api' ) . '" target="_blank" rel="noopener">' . esc_html__( 'Settings → API and webhooks', 'loreport' ) . '</a>'
 			);
 			echo '</p></div>';
