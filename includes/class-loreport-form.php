@@ -143,6 +143,9 @@ class LorePort_Form {
 				<input type="hidden" name="loreport_form" value="<?php echo esc_attr( $form_id ); ?>">
 				<input type="hidden" name="loreport_token" value="<?php echo esc_attr( LorePort_Signups::token( $list_id ) ); ?>">
 				<input type="hidden" name="loreport_page" value="<?php echo esc_attr( (string) get_queried_object_id() ); ?>">
+				<?php if ( ! empty( $options['__popup'] ) ) : ?>
+					<input type="hidden" name="loreport_where" value="popup">
+				<?php endif; ?>
 				<div class="loreport-signup__fields">
 					<?php if ( $show_name ) : ?>
 						<p class="loreport-signup__field loreport-signup__field--name">

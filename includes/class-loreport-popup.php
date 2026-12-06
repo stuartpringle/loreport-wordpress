@@ -145,7 +145,7 @@ class LorePort_Popup {
 			return '';
 		}
 
-		$form = LorePort_Form::render( array( 'formStyle' => 'plain' ) + $options );
+		$form = LorePort_Form::render( array( 'formStyle' => 'plain', '__popup' => true ) + $options );
 		if ( '' === $form || str_contains( $form, 'loreport-signup__setup' ) ) {
 			return $form; // Not set up yet: only admins see why.
 		}

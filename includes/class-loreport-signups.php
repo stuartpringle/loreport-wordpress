@@ -310,6 +310,7 @@ class LorePort_Signups {
 		$name    = isset( $_POST['loreport_name'] ) ? sanitize_text_field( wp_unslash( $_POST['loreport_name'] ) ) : '';
 		$trap    = isset( $_POST['loreport_website'] ) ? sanitize_text_field( wp_unslash( $_POST['loreport_website'] ) ) : '';
 		$page    = isset( $_POST['loreport_page'] ) ? absint( $_POST['loreport_page'] ) : 0;
+		$popup   = isset( $_POST['loreport_where'] ) && 'popup' === $_POST['loreport_where'];
 		// phpcs:enable
 
 		if ( null === $token ) {
@@ -334,7 +335,8 @@ class LorePort_Signups {
 					'list_id'      => $token['list_id'],
 					'ip'           => self::reader_ip(),
 					'user_agent'   => self::reader_user_agent(),
-					'source'       => 'wordpress:form' . ( $page ? ':' . $page : '' ),
+					// LorePort's automations can start "only through the website's popup" or "its other forms".
+					'source'       => $popup ? 'wordpress:popup' : 'wordpress:form' . ( $page ? ':' . $page : '' ),
 					'consent_text' => self::consent_text( $list ),
 				)
 			);
