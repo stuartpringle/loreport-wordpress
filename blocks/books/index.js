@@ -43,6 +43,7 @@
 							{ label: __( 'One book', 'loreport' ), value: 'book' },
 							{ label: __( 'The featured book', 'loreport' ), value: 'featured' },
 							{ label: __( "A book's page (praise, signup, sample, series)", 'loreport' ), value: 'page' },
+							{ label: __( 'Writing progress', 'loreport' ), value: 'progress' },
 						], onChange: function ( v ) { set( { show: v } ); } } ),
 						a.show === 'books' && el( SelectControl, { label: __( 'Which books', 'loreport' ), value: a.seriesId, options: choices( options.series, __( 'All books', 'loreport' ) ), onChange: function ( v ) { set( { seriesId: v } ); } } ),
 						a.show === 'books' && el( SelectControl, { label: __( 'Layout', 'loreport' ), value: a.layout, options: [
@@ -51,9 +52,10 @@
 						], onChange: function ( v ) { set( { layout: v } ); } } ),
 						a.show === 'books' && el( RangeControl, { label: __( 'How many (0 for all)', 'loreport' ), value: a.limit, min: 0, max: 24, onChange: function ( v ) { set( { limit: v || 0 } ); } } ),
 						a.show === 'series' && el( SelectControl, { label: __( 'Series', 'loreport' ), value: a.seriesId, options: choices( options.series, __( 'Choose a series', 'loreport' ) ), onChange: function ( v ) { set( { seriesId: v } ); } } ),
-						( a.show === 'book' || a.show === 'page' ) && el( SelectControl, { label: __( 'Book', 'loreport' ), value: a.bookId, options: choices( options.books, a.show === 'page' ? __( 'The book in the address (?book=slug)', 'loreport' ) : __( 'Choose a book', 'loreport' ) ), onChange: function ( v ) { set( { bookId: v } ); } } ),
+						( a.show === 'book' || a.show === 'page' || a.show === 'progress' ) && el( SelectControl, { label: __( 'Book', 'loreport' ), value: a.bookId, options: choices( options.books, a.show === 'page' ? __( 'The book in the address (?book=slug)', 'loreport' ) : ( a.show === 'progress' ? __( 'Every book you share progress for', 'loreport' ) : __( 'Choose a book', 'loreport' ) ) ), onChange: function ( v ) { set( { bookId: v } ); } } ),
+						a.show === 'progress' && el( ToggleControl, { label: __( 'Show the word count', 'loreport' ), help: __( 'Such as "55,800 of 90,000 words". Readers always see the percent or stage.', 'loreport' ), checked: a.words, onChange: function ( v ) { set( { words: v } ); } } ),
 						a.show === 'books' && a.layout === 'grid' && el( ToggleControl, { label: __( 'Buy buttons under each cover', 'loreport' ), checked: a.buttons, onChange: function ( v ) { set( { buttons: v } ); } } ),
-						( a.show === 'books' || a.show === 'page' ) && el( TextControl, { label: __( 'Books link to', 'loreport' ), help: __( 'Empty for no link, "loreport" for the book\'s LorePort page, or an address on this site with {slug} in it, such as /book/?book={slug}.', 'loreport' ), value: a.link === 'none' ? '' : a.link, onChange: function ( v ) { set( { link: v || 'none' } ); } } )
+						( a.show === 'books' || a.show === 'page' || a.show === 'progress' ) && el( TextControl, { label: __( 'Books link to', 'loreport' ), help: __( 'Empty for no link, "loreport" for the book\'s LorePort page, or an address on this site with {slug} in it, such as /book/?book={slug}.', 'loreport' ), value: a.link === 'none' ? '' : a.link, onChange: function ( v ) { set( { link: v || 'none' } ); } } )
 					)
 				),
 				el( 'div', { style: { pointerEvents: 'none' } },

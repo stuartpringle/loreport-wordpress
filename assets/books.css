@@ -34,3 +34,11 @@
 .loreport-book-page__note { display: block; font-size: .8em; opacity: .75; }
 .loreport-books__nocover { display: block; width: 100%; aspect-ratio: 2 / 3; border-radius: 4px; background: currentColor; opacity: .08; }
 .loreport-books__item .loreport-books__button { text-decoration: underline; text-underline-offset: .15em; }
+.loreport-progress { display: grid; gap: 1.25rem; }
+.loreport-progress__title { margin: 0 0 .35rem; font-weight: 600; }
+.loreport-progress__title a { color: inherit; }
+.loreport-progress__bar { height: .6rem; border-radius: 999px; background: color-mix(in srgb, currentColor 15%, transparent); overflow: hidden; }
+.loreport-progress__bar span { display: block; height: 100%; border-radius: inherit; background: var(--wp--preset--color--primary, currentColor); }
+.loreport-progress__line { margin: .35rem 0 0; font-size: .9em; }
+.loreport-progress__words { opacity: .75; }
+.loreport-progress__words::before { content: " · "; }

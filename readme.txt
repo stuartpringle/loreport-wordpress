@@ -4,7 +4,7 @@ Tags: newsletter, email, signup form, mailing list, authors
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.8.0
+Stable tag: 0.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,7 +20,7 @@ Newsletter signup forms and your books for LorePort authors: signup block, opt-i
 * **Tags per form:** every form, the popup and both checkboxes can tag the readers who sign up through them (`[loreport_signup tag="soul-threads-ebook"]`, or "Tag new readers" in the block and settings). A "Gets a tag" automation in LorePort can then send them something, such as a free eBook. On lists that ask readers to confirm, it waits until they do. The tags are signed into the form, so visitors can't change them.
 * **No lost signups.** If LorePort can't be reached for a moment, signups wait on your site and are retried automatically.
 * **Spam protection** without captchas: a hidden field, a time check, a limit per visitor and per hour for the whole site, and the same address sent only once in ten minutes.
-* **Your books, from LorePort** (optional): your books and series copied to your site and kept up to date as you edit them in LorePort, shown in your theme's design with the "LorePort books" block, shortcodes or your theme's own templates: a grid of covers with buy buttons, one book, a series, or a whole book page with praise, a sample and a signup form.
+* **Your books, from LorePort** (optional): your books and series copied to your site and kept up to date as you edit them in LorePort, shown in your theme's design with the "LorePort books" block, shortcodes or your theme's own templates: a grid of covers with buy buttons, one book, a series, or a whole book page with praise, a sample and a signup form. And progress bars for the books you're writing ("62% drafted"), from the words you log in LorePort.
 * **A popup** on every page or just some, opened by any button or menu link to `#loreport-popup`, or on its own: after a delay, and on computers optionally when the visitor moves to leave. It can show an image beside the form (a book cover from the Media Library, or one of your LorePort books), a description with *italics* for book titles, and a note under the form linking to your privacy policy. Phones and tablets have their own delay and wait for a later page of the visit (Google ranks pages lower when a popup covers them as soon as someone arrives from a search). After someone closes it, it stays away for a week; after they sign up (through any LorePort form on your site) or arrive from one of your LorePort newsletters, for a year or for good (all adjustable). It never opens on its own over pages you choose or pages with a signup form already, and **Preview the popup** shows it to you while it's still switched off. It works with page caching, closes with Escape or a click outside, and takes its colours from your page.
 * **LorePort inside WordPress:** your Dashboard, Newsletters (with surveys and polls, sections and layouts, and link clicks), Subscribers (with lists and signup links) and Books are LorePort's own pages, shown in the LorePort menu, so they're always the same as in LorePort. The menu itself comes from LorePort, so new pages appear without a plugin update. Plus a dashboard widget with the newest subscribers.
 
@@ -77,6 +77,9 @@ Define `LOREPORT_API_URL` in wp-config.php, or use the `loreport_api_url` filter
 6. The Popup and comment form tab.
 
 == Changelog ==
+
+= 0.9.0 =
+* Writing progress: progress bars for the books whose progress you share in LorePort (Writing → a book → "Show readers how it's going"), with the same words LorePort's own pages use ("62% drafted", "In editing"). Use the "LorePort books" block's "Writing progress" choice or `[loreport_progress]` (`book="..."` for one book, `words="yes"` for "55,800 of 90,000 words", `link="loreport"` or an address on your site for the titles). The numbers are checked every hour in the background, so pages never wait on LorePort. Needs Books turned on, and LorePort's latest version.
 
 = 0.8.0 =
 * The popup can show an image beside the form (a Media Library image or a LorePort book's cover; small above the form on phones), keeps *italics*, **bold** and line breaks in its description, and can have a note under the form with a link to your privacy policy.
