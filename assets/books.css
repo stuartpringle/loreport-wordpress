@@ -42,3 +42,5 @@
 .loreport-progress__line { margin: .35rem 0 0; font-size: .9em; }
 .loreport-progress__words { opacity: .75; }
 .loreport-progress__words::before { content: " · "; }
+.loreport-progress__event { margin: .2rem 0 0; font-size: .85em; opacity: .75; }
+.loreport-progress__book--won .loreport-progress__line { font-weight: 600; }

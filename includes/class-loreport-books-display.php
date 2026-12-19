@@ -255,7 +255,7 @@ class LorePort_Books_Display {
 			'book'     => self::book_shortcode( array( 'id' => (string) ( $attributes['bookId'] ?? '' ) ) ),
 			'featured' => self::featured_shortcode(),
 			'page'     => self::book_page_shortcode( array( 'id' => (string) ( $attributes['bookId'] ?? '' ), 'link' => (string) ( $attributes['link'] ?? 'none' ) ) ),
-			'progress' => LorePort_Progress::render( (string) ( $attributes['bookId'] ?? '' ), (bool) ( $attributes['words'] ?? false ), (string) ( $attributes['link'] ?? 'none' ) ),
+			'progress' => LorePort_Progress::render( (string) ( $attributes['bookId'] ?? '' ), (bool) ( $attributes['words'] ?? false ), (string) ( $attributes['link'] ?? 'none' ), true, (bool) ( $attributes['events'] ?? true ) ),
 			default    => self::books( (string) ( $attributes['seriesId'] ?? '' ), (int) ( $attributes['limit'] ?? 0 ), (string) ( $attributes['layout'] ?? 'grid' ), (bool) ( $attributes['buttons'] ?? true ), (string) ( $attributes['link'] ?? 'none' ) ),
 		};
 		if ( '' === $html && defined( 'REST_REQUEST' ) && REST_REQUEST ) {

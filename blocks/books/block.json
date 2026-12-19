@@ -58,6 +58,10 @@
 		"words": {
 			"type": "boolean",
 			"default": false
+		},
+		"events": {
+			"type": "boolean",
+			"default": true
 		}
 	},
 	"supports": {

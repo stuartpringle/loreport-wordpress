@@ -89,23 +89,53 @@ class LorePort_Progress {
 				'words'     => max( 0, (int) ( $item['words'] ?? 0 ) ),
 				'word_goal' => isset( $item['word_goal'] ) ? max( 0, (int) $item['word_goal'] ) : null,
 				'url'       => (string) ( $item['url'] ?? '' ),
+				'event'     => (string) ( $item['event_line'] ?? '' ),
+			);
+		}
+		$events = array();
+		foreach ( (array) ( $response['body']['events'] ?? array() ) as $event ) {
+			if ( ! is_array( $event ) || '' === (string) ( $event['line'] ?? '' ) ) {
+				continue;
+			}
+			$book_id  = (string) ( $event['book_id'] ?? '' );
+			$events[] = array(
+				'heading' => (string) ( $event['heading'] ?? $event['title'] ?? '' ),
+				'line'    => (string) $event['line'],
+				'percent' => isset( $event['percent'] ) ? max( 0, min( 100, (int) $event['percent'] ) ) : null,
+				'won'     => ! empty( $event['won'] ),
+				'book_id' => preg_match( '/^[0-9a-z]{26}$/', $book_id ) ? $book_id : '',
 			);
 		}
 		$before = (array) get_option( self::OPTION, array() );
 		update_option(
 			self::OPTION,
 			array(
-				'items' => $items,
-				'at'    => time(),
+				'items'  => $items,
+				'events' => $events,
+				'at'     => time(),
 			),
 			false
 		);
 		delete_transient( 'loreport_progress_failed' );
-		if ( ( $before['items'] ?? null ) !== $items ) {
+		if ( ( $before['items'] ?? null ) !== $items || ( $before['events'] ?? null ) !== $events ) {
 			LorePort_Books::purge_caches(); // cached pages show the new numbers
 		}
 
 		return $items;
+	}
+
+	/**
+	 * The writing events the author shares (50K November), from the copy
+	 * items() keeps fresh: shown from a month before each starts until a
+	 * month after it ends.
+	 *
+	 * @return array<int, array> Each with heading, line, percent (or null), won, book_id ('' for none).
+	 */
+	public static function events(): array {
+		self::items();
+		$copy = (array) get_option( self::OPTION, array() );
+
+		return isset( $copy['events'] ) && is_array( $copy['events'] ) ? $copy['events'] : array();
 	}
 
 	/** Forgets the copy (another key or pen name), so it's fetched again. */
@@ -115,9 +145,10 @@ class LorePort_Progress {
 	}
 
 	/**
-	 * [loreport_progress book="ID or slug" words="no" link="none|loreport|/book/?book={slug}" title="yes"]
+	 * [loreport_progress book="ID or slug" words="no" link="none|loreport|/book/?book={slug}" title="yes" events="yes"]
 	 *
-	 * Without book: every book whose progress the author shares.
+	 * Without book: every book whose progress the author shares, then their
+	 * writing events. With book: that book, and events for it.
 	 *
 	 * @param array|string $atts Shortcode attributes.
 	 */
@@ -127,13 +158,14 @@ class LorePort_Progress {
 				'book'  => '',
 				'words' => 'no',
 				'link'  => 'none',
-				'title' => 'yes',
+				'title'  => 'yes',
+				'events' => 'yes',
 			),
 			(array) $atts,
 			'loreport_progress'
 		);
 
-		return self::render( (string) $atts['book'], self::yes( $atts['words'] ), (string) $atts['link'], self::yes( $atts['title'] ) );
+		return self::render( (string) $atts['book'], self::yes( $atts['words'] ), (string) $atts['link'], self::yes( $atts['title'] ), self::yes( $atts['events'] ) );
 	}
 
 	/**
@@ -143,21 +175,27 @@ class LorePort_Progress {
 	 * @param bool   $words      Show "55,800 of 90,000 words".
 	 * @param string $link       Where titles lead (as the books shortcodes' link).
 	 * @param bool   $show_title Show each book's title.
+	 * @param bool   $events     Show the author's writing events (50K November).
 	 */
-	public static function render( string $book, bool $words = false, string $link = 'none', bool $show_title = true ): string {
+	public static function render( string $book, bool $words = false, string $link = 'none', bool $show_title = true, bool $events = true ): string {
 		$items = self::items();
+		$shown = $events ? self::events() : array();
 		if ( '' !== $book ) {
 			$copy  = loreport_get_book( $book );
 			$id    = $copy ? $copy['id'] : $book;
 			$items = array_values( array_filter( $items, fn( $i ) => $i['book_id'] === $id ) );
+			$shown = array_values( array_filter( $shown, fn( $e ) => $e['book_id'] === $id ) );
 		}
-		if ( ! $items ) {
+		if ( ! $items && ! $shown ) {
 			return '';
 		}
 		foreach ( $items as &$item ) {
 			// The book's address on this site, from the local copy (drafts aren't linked).
 			$copy         = loreport_get_book( $item['book_id'] );
 			$item['href'] = 'none' === $link ? '' : ( $copy ? loreport_book_link( $copy, $link ) : ( 'loreport' === $link ? $item['url'] : '' ) );
+			if ( ! $events ) {
+				$item['event'] = '';
+			}
 		}
 		unset( $item );
 
@@ -165,6 +203,7 @@ class LorePort_Progress {
 			'progress',
 			array(
 				'items'      => $items,
+				'events'     => $shown,
 				'words'      => $words,
 				'show_title' => $show_title,
 			)

@@ -4,7 +4,7 @@ Tags: newsletter, email, signup form, mailing list, authors
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.9.0
+Stable tag: 0.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -78,8 +78,11 @@ Define `LOREPORT_API_URL` in wp-config.php, or use the `loreport_api_url` filter
 
 == Changelog ==
 
+= 0.10.0 =
+* Writing progress shows writing events you share in LorePort, such as 50K November: a bar of its own, and a line under the book you're writing for it. `events="no"` on `[loreport_progress]`, or the block's "Show writing events" switch, leaves them out.
+
 = 0.9.0 =
-* Writing progress: progress bars for the books whose progress you share in LorePort (Writing → a book → "Show readers how it's going"), with the same words LorePort's own pages use ("62% drafted", "In editing"). Use the "LorePort books" block's "Writing progress" choice or `[loreport_progress]` (`book="..."` for one book, `words="yes"` for "55,800 of 90,000 words", `link="loreport"` or an address on your site for the titles). The numbers are checked every hour in the background, so pages never wait on LorePort. Needs Books turned on, and LorePort's latest version.
+* Writing progress: progress bars for the books whose progress you share in LorePort (Writing → a book → "Show readers how it's going"), with the same words LorePort's own pages use ("62% drafted", "In editing"). Use the "LorePort books" block's "Writing progress" choice or `[loreport_progress]` (`book="..."` for one book, `words="yes"` for "55,800 of 90,000 words", `link="loreport"` or an address on your site for the titles, `events="no"` to leave out writing events). Writing events you share in LorePort, such as 50K November, get their own bar from a month before they start until a month after they end, and a book being written for one says so under its progress. The numbers are checked every hour in the background, so pages never wait on LorePort. Needs Books turned on, and LorePort's latest version.
 
 = 0.8.0 =
 * The popup can show an image beside the form (a Media Library image or a LorePort book's cover; small above the form on phones), keeps *italics*, **bold** and line breaks in its description, and can have a note under the form with a link to your privacy policy.

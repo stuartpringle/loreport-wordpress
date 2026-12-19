@@ -6,7 +6,8 @@
  *
  * @package LorePort
  *
- * @var array $items      Each with title, line, percent (or null), words, word_goal (or null), href ('' for no link).
+ * @var array $items      Each with title, line, percent (or null), words, word_goal (or null), href ('' for no link), event ("Being written for 50K November 2027: 32,000 words", or '').
+ * @var array $events     The author's writing events: each with heading ("My 50K November 2027"), line, percent (or null before it starts), won.
  * @var bool  $words      Show the word count.
  * @var bool  $show_title Show each book's title.
  */
@@ -41,6 +42,20 @@ defined( 'ABSPATH' ) || exit;
 					</span>
 				<?php endif; ?>
 			</p>
+			<?php if ( '' !== ( $loreport_item['event'] ?? '' ) ) : ?>
+				<p class="loreport-progress__event"><?php echo esc_html( $loreport_item['event'] ); ?></p>
+			<?php endif; ?>
+		</div>
+	<?php endforeach; ?>
+	<?php foreach ( $events ?? array() as $loreport_event ) : ?>
+		<div class="loreport-progress__book loreport-progress__book--event<?php echo $loreport_event['won'] ? ' loreport-progress__book--won' : ''; ?>">
+			<p class="loreport-progress__title"><?php echo esc_html( $loreport_event['heading'] ); ?></p>
+			<?php if ( null !== $loreport_event['percent'] ) : ?>
+				<div class="loreport-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?php echo esc_attr( (string) $loreport_event['percent'] ); ?>" aria-label="<?php echo esc_attr( $loreport_event['heading'] ); ?>">
+					<span style="width: <?php echo esc_attr( (string) $loreport_event['percent'] ); ?>%"></span>
+				</div>
+			<?php endif; ?>
+			<p class="loreport-progress__line"><?php echo esc_html( $loreport_event['line'] ); ?></p>
 		</div>
 	<?php endforeach; ?>
 </div>
