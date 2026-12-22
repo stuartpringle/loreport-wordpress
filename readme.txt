@@ -4,7 +4,7 @@ Tags: newsletter, email, signup form, mailing list, authors
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.10.0
+Stable tag: 0.10.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,7 +24,9 @@ Newsletter signup forms and your books for LorePort authors: signup block, opt-i
 * **A popup** on every page or just some, opened by any button or menu link to `#loreport-popup`, or on its own: after a delay, and on computers optionally when the visitor moves to leave. It can show an image beside the form (a book cover from the Media Library, or one of your LorePort books), a description with *italics* for book titles, and a note under the form linking to your privacy policy. Phones and tablets have their own delay and wait for a later page of the visit (Google ranks pages lower when a popup covers them as soon as someone arrives from a search). After someone closes it, it stays away for a week; after they sign up (through any LorePort form on your site) or arrive from one of your LorePort newsletters, for a year or for good (all adjustable). It never opens on its own over pages you choose or pages with a signup form already, and **Preview the popup** shows it to you while it's still switched off. It works with page caching, closes with Escape or a click outside, and takes its colours from your page.
 * **LorePort inside WordPress:** your Dashboard, Newsletters (with surveys and polls, sections and layouts, and link clicks), Subscribers (with lists and signup links) and Books are LorePort's own pages, shown in the LorePort menu, so they're always the same as in LorePort. The menu itself comes from LorePort, so new pages appear without a plugin update. Plus a dashboard widget with the newest subscribers.
 
-You need a LorePort account on a plan with API access, and an API key with the "Read pen names, lists and tags" and "Send signups" permissions. To manage subscribers, lists and newsletters from WordPress, also give the key the "Show your Dashboard, Newsletters, Subscribers and Books inside your website" permission and enter your site's address on it.
+The plugin works on every LorePort plan, the free one included: what you can do follows your plan, so free authors get the free things (signup forms, the popup, your books, the MailPoet import, LorePort's pages inside WordPress) and paid authors get the paid ones too. On the free plan, LorePort takes up to 60 requests a minute and 5,000 a day from your site, far more than signups and book updates need; if a busy day goes over, signups wait on your site and are sent the next day, and nothing is lost.
+
+You need a LorePort account and an API key with the "Read pen names, lists and tags" and "Send signups" permissions. To manage subscribers, lists and newsletters from WordPress, also give the key the "Show your Dashboard, Newsletters, Subscribers and Books inside your website" permission and enter your site's address on it.
 
 == External services ==
 
@@ -77,6 +79,9 @@ Define `LOREPORT_API_URL` in wp-config.php, or use the `loreport_api_url` filter
 6. The Popup and comment form tab.
 
 == Changelog ==
+
+= 0.10.1 =
+* The readme now says the plugin works on every LorePort plan, the free one included (LorePort changed this on 2026-12-22), with the free plan's request allowance. No code changes.
 
 = 0.10.0 =
 * Writing progress shows writing events you share in LorePort, such as 50K November: a bar of its own, and a line under the book you're writing for it. `events="no"` on `[loreport_progress]`, or the block's "Show writing events" switch, leaves them out.
