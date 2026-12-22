@@ -44,3 +44,25 @@
 .loreport-progress__words::before { content: " · "; }
 .loreport-progress__event { margin: .2rem 0 0; font-size: .85em; opacity: .75; }
 .loreport-progress__book--won .loreport-progress__line { font-weight: 600; }
+.loreport-press-kit { display: grid; gap: 2rem; }
+.loreport-press-kit__facts { margin: 0; opacity: .8; }
+.loreport-press-kit__downloads { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center; margin: 0; }
+.loreport-press-kit__section > h2 { margin: 0 0 .75rem; }
+.loreport-press-kit__bio + .loreport-press-kit__bio { margin-top: 1rem; }
+.loreport-press-kit__bio p { margin: 0; }
+.loreport-press-kit__bio-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .35rem !important; font-size: .875em; }
+.loreport-press-kit__copy { min-height: 2.25rem; padding: 0 .8rem; border: 1px solid currentColor; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; opacity: .8; }
+.loreport-press-kit__photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 1rem; }
+.loreport-press-kit__photos figure { margin: 0; }
+.loreport-press-kit__photos img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 6px; }
+.loreport-press-kit__photos figcaption { margin-top: .35rem; font-size: .85em; }
+.loreport-press-kit__book { display: flex; gap: 1.5rem; align-items: flex-start; }
+.loreport-press-kit__book + .loreport-press-kit__book { margin-top: 2rem; }
+.loreport-press-kit__book h3 { margin: 0; }
+.loreport-press-kit__book p { margin: .4rem 0 0; }
+.loreport-press-kit__cover { flex: 0 0 8rem; font-size: .85em; }
+.loreport-press-kit__cover img { display: block; width: 100%; height: auto; border-radius: 4px; margin-bottom: .35rem; }
+.loreport-press-kit__meta { font-size: .9em; opacity: .8; }
+.loreport-press-kit__praise { margin: .75rem 0 0; font-style: italic; }
+.loreport-press-kit__praise cite { font-style: normal; opacity: .8; }
+@media (max-width: 40rem) { .loreport-press-kit__book { flex-direction: column; } }

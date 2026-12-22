@@ -40,7 +40,7 @@ function loreport_uninstall_site(): void {
 		wp_delete_post( $post_id, true );
 	}
 
-	foreach ( array( 'loreport_api_key', 'loreport_default_list', 'loreport_comments', 'loreport_woocommerce', 'loreport_popup', 'loreport_signup_queue', 'loreport_lists_copy', 'loreport_books', 'loreport_books_webhook', 'loreport_books_state', 'loreport_progress_copy' ) as $option ) {
+	foreach ( array( 'loreport_api_key', 'loreport_default_list', 'loreport_comments', 'loreport_woocommerce', 'loreport_popup', 'loreport_signup_queue', 'loreport_lists_copy', 'loreport_books', 'loreport_books_webhook', 'loreport_books_state', 'loreport_progress_copy', 'loreport_press_kit_copy' ) as $option ) {
 		delete_option( $option );
 	}
 
@@ -51,7 +51,7 @@ function loreport_uninstall_site(): void {
 
 	delete_metadata( 'comment', 0, '_loreport_subscribe', '', true );
 
-	foreach ( array( 'loreport_retry_signups', 'loreport_send_signups', 'loreport_refresh_lists', 'loreport_books_check', 'loreport_books_sync_soon', 'loreport_refresh_progress' ) as $event ) {
+	foreach ( array( 'loreport_retry_signups', 'loreport_send_signups', 'loreport_refresh_lists', 'loreport_books_check', 'loreport_books_sync_soon', 'loreport_refresh_progress', 'loreport_refresh_press_kit' ) as $event ) {
 		wp_clear_scheduled_hook( $event );
 	}
 	wp_unschedule_hook( 'loreport_books_refresh' );

@@ -2,11 +2,11 @@
 	"$schema": "https://schemas.wp.org/trunk/block.json",
 	"apiVersion": 3,
 	"name": "loreport/books",
-	"version": "0.9.0",
+	"version": "0.11.0",
 	"title": "LorePort books",
 	"category": "widgets",
 	"icon": "book",
-	"description": "Your books from LorePort: all of them, one series, one book, your featured book, a book's page, or your writing progress.",
+	"description": "Your books from LorePort: all of them, one series, one book, your featured book, a book's page, your writing progress, or your press kit.",
 	"keywords": [
 		"books",
 		"series",
@@ -23,7 +23,8 @@
 				"book",
 				"featured",
 				"page",
-				"progress"
+				"progress",
+				"presskit"
 			],
 			"default": "books"
 		},
@@ -60,6 +61,10 @@
 			"default": false
 		},
 		"events": {
+			"type": "boolean",
+			"default": true
+		},
+		"downloads": {
 			"type": "boolean",
 			"default": true
 		}

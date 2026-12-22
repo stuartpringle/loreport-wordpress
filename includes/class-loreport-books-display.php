@@ -255,6 +255,7 @@ class LorePort_Books_Display {
 			'book'     => self::book_shortcode( array( 'id' => (string) ( $attributes['bookId'] ?? '' ) ) ),
 			'featured' => self::featured_shortcode(),
 			'page'     => self::book_page_shortcode( array( 'id' => (string) ( $attributes['bookId'] ?? '' ), 'link' => (string) ( $attributes['link'] ?? 'none' ) ) ),
+			'presskit' => LorePort_Press_Kit::render( (bool) ( $attributes['buttons'] ?? true ), (bool) ( $attributes['downloads'] ?? true ) ),
 			'progress' => LorePort_Progress::render( (string) ( $attributes['bookId'] ?? '' ), (bool) ( $attributes['words'] ?? false ), (string) ( $attributes['link'] ?? 'none' ), true, (bool) ( $attributes['events'] ?? true ) ),
 			default    => self::books( (string) ( $attributes['seriesId'] ?? '' ), (int) ( $attributes['limit'] ?? 0 ), (string) ( $attributes['layout'] ?? 'grid' ), (bool) ( $attributes['buttons'] ?? true ), (string) ( $attributes['link'] ?? 'none' ) ),
 		};
@@ -262,7 +263,7 @@ class LorePort_Books_Display {
 			// Only in the editor's preview: say why it's empty.
 			$html = '<p>' . esc_html( 'progress' === $show
 				? __( 'No writing progress to show. In LorePort, open Writing, track a book and switch on Show readers how it\'s going; Books must be on in LorePort → Settings → Books.', 'loreport' )
-				: __( 'No books to show yet. Turn on Books in LorePort → Settings → Books, and check what this block shows.', 'loreport' ) ) . '</p>';
+				: ( 'presskit' === $show ? __( 'No press kit to show. In LorePort, open Settings → Pen names → Press kit and save it; Books must be on in LorePort → Settings → Books.', 'loreport' ) : __( 'No books to show yet. Turn on Books in LorePort → Settings → Books, and check what this block shows.', 'loreport' ) ) ) . '</p>';
 		}
 
 		return '' === $html ? '' : '<div ' . get_block_wrapper_attributes() . '>' . $html . '</div>';
