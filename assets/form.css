@@ -344,8 +344,13 @@ dialog.loreport-popup {
 	padding: 0;
 	border: 0;
 	background: transparent;
-	color: inherit;
 	overflow: visible;
+}
+
+/* The text colour: the page's, or --loreport-popup-color. Zero specificity, so
+   a theme's own dialog.loreport-popup { color: ... } always wins. */
+:where(dialog.loreport-popup) {
+	color: var(--loreport-popup-color, inherit);
 }
 
 dialog.loreport-popup:not([open]) {

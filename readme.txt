@@ -4,7 +4,7 @@ Tags: newsletter, email, signup form, mailing list, authors
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.12.0
+Stable tag: 0.12.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,6 +79,10 @@ Define `LOREPORT_API_URL` in wp-config.php, or use the `loreport_api_url` filter
 6. The Popup and comment form tab.
 
 == Changelog ==
+
+= 0.12.1 =
+* The popup waits while someone is typing in another form (a comment, a search box) instead of opening over it and taking the focus; it tries again a few seconds after they move on, and checks once more that it wasn't closed in the meantime.
+* A theme's own popup text colour wins (`dialog.loreport-popup { color: #fff; }`): the built-in rule has zero specificity, and `--loreport-popup-color` sets it.
 
 = 0.12.0 =
 * Mood boards: the public Pinterest mood boards you attach to a book or series in LorePort show at the end of its book page and series (a card with the board's cover that links to Pinterest, and "Show the board" when you chose to show the board itself; nothing loads from Pinterest until a reader opens it). `sections="boards"` on `[loreport_book_page]` shows them alone. Changes to boards reach the site at the next regular check (every three hours) or "Sync now".
