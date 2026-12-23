@@ -1,7 +1,7 @@
 <?php
 /**
  * A series: its name, description, buy buttons for the whole series, and its books in reading order, with
- * "Start here" on the book new readers should begin with. Copy to your theme
+ * "Start here" on the book new readers should begin with, then its public mood boards. Copy to your theme
  * as loreport/series.php to change it.
  *
  * @package LorePort
@@ -14,7 +14,9 @@ defined( 'ABSPATH' ) || exit;
 ?>
 <section class="loreport-series">
 	<h2 class="loreport-series__name"><?php echo esc_html( $series['name'] ); ?></h2>
-	<?php if ( '' !== $series['description'] ) : ?>
+	<?php if ( '' !== ( $series['description_html'] ?? '' ) ) : ?>
+		<?php echo wp_kses_post( $series['description_html'] ); ?>
+	<?php elseif ( '' !== $series['description'] ) : ?>
 		<?php echo wp_kses_post( wpautop( esc_html( $series['description'] ) ) ); ?>
 	<?php endif; ?>
 	<?php $loreport_buttons = loreport_series_buttons( $series ); ?>
@@ -31,4 +33,7 @@ defined( 'ABSPATH' ) || exit;
 		<?php endif; ?>
 		<?php echo LorePort_Books_Display::template( 'book', array( 'book' => $loreport_book ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the template. ?>
 	<?php endforeach; ?>
+	<?php if ( ! empty( $series['mood_boards'] ) ) : ?>
+		<?php echo LorePort_Books_Display::template( 'mood-boards', array( 'boards' => $series['mood_boards'], 'heading' => 'h3' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the template. ?>
+	<?php endif; ?>
 </section>

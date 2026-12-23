@@ -43,7 +43,11 @@ $loreport_link     = loreport_book_link( $book, (string) ( $link ?? 'none' ) );
 			<p class="loreport-book__soon"><?php echo esc_html( sprintf( __( 'Coming %s', 'loreport' ), date_i18n( get_option( 'date_format' ), strtotime( $book['release_date'] ) ) ) ); ?></p>
 		<?php endif; ?>
 		<?php if ( '' !== $book['pitch'] || '' !== $book['blurb'] ) : ?>
-			<div class="loreport-book__about"><?php echo wp_kses_post( wpautop( esc_html( '' !== $book['pitch'] && ! $loreport_featured ? $book['pitch'] : ( $book['blurb'] ?: $book['pitch'] ) ) ) ); ?></div>
+			<?php if ( ( '' === $book['pitch'] || $loreport_featured ) && '' !== $book['blurb'] && '' !== ( $book['blurb_html'] ?? '' ) ) : ?>
+				<div class="loreport-book__about"><?php echo wp_kses_post( $book['blurb_html'] ); ?></div>
+			<?php else : ?>
+				<div class="loreport-book__about"><?php echo wp_kses_post( wpautop( esc_html( '' !== $book['pitch'] && ! $loreport_featured ? $book['pitch'] : ( $book['blurb'] ?: $book['pitch'] ) ) ) ); ?></div>
+			<?php endif; ?>
 		<?php endif; ?>
 		<?php $loreport_buttons = loreport_book_buttons( $book ); ?>
 		<?php if ( $loreport_buttons ) : ?>

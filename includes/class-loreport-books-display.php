@@ -88,7 +88,7 @@ class LorePort_Books_Display {
 	}
 
 	/**
-	 * [loreport_book_page slug="silver-blood" link="..." sections="praise,join,sample,series" name="yes|no"]
+	 * [loreport_book_page slug="silver-blood" link="..." sections="praise,join,sample,series,boards" name="yes|no"]
 	 *
 	 * The book's page, as on LorePort but in this site's design: the book,
 	 * then praise, the signup form, the sample and the rest of the series, in

@@ -60,9 +60,9 @@ class LorePort_Books {
 	 * What a saved copy holds. Raised when the plugin keeps more of a book,
 	 * so copies saved before are saved again even though LorePort's
 	 * updated_at hasn't changed. 2: the book page (praise, sample, sections).
-	 * 3: the book's status (draft or ready).
+	 * 3: the book's status (draft or ready). 4: its public mood boards and formatted blurb.
 	 */
-	const SHAPE = 3;
+	const SHAPE = 4;
 
 	/** Books and series read this request (post ID => record), so templates don't query twice. */
 	private static ?array $books_cache  = null;
@@ -185,16 +185,58 @@ class LorePort_Books {
 		self::sync_soon();
 	}
 
-	/** Plugin deactivated: LorePort stops sending (the webhook address would answer "not found"). */
-	public static function deactivate(): void {
+	/**
+	 * Plugin deactivated: LorePort stops sending (the webhook address would answer "not found").
+	 * Network-wide, on every site of the network, since WordPress runs this only for the current one.
+	 *
+	 * @param bool $network_wide Deactivated for the whole network.
+	 */
+	public static function deactivate( $network_wide = false ): void {
+		self::each_site( (bool) $network_wide, array( __CLASS__, 'deactivate_site' ) );
+	}
+
+	/** Deactivates the module on the current site. */
+	public static function deactivate_site(): void {
 		if ( self::enabled() ) {
 			self::unregister_webhook();
 		}
 		self::unschedule();
 	}
 
-	/** Plugin activated again: back as it was. */
-	public static function activate(): void {
+	/**
+	 * Plugin activated again: back as it was (on every site, when network-wide).
+	 *
+	 * @param bool $network_wide Activated for the whole network.
+	 */
+	public static function activate( $network_wide = false ): void {
+		self::each_site( (bool) $network_wide, array( __CLASS__, 'activate_site' ) );
+	}
+
+	/**
+	 * Runs a callback on this site, or on every site of the network.
+	 *
+	 * @param bool     $network_wide Every site.
+	 * @param callable $callback     What to run.
+	 */
+	private static function each_site( bool $network_wide, callable $callback ): void {
+		if ( ! $network_wide || ! is_multisite() ) {
+			$callback();
+			return;
+		}
+		foreach ( get_sites(
+			array(
+				'fields' => 'ids',
+				'number' => 0,
+			)
+		) as $site ) {
+			switch_to_blog( $site );
+			$callback();
+			restore_current_blog();
+		}
+	}
+
+	/** Activates the module on the current site. */
+	public static function activate_site(): void {
 		if ( self::enabled() && '' !== LorePort_Settings::api_key() ) {
 			self::schedule();
 			self::register_webhook();
@@ -328,7 +370,9 @@ class LorePort_Books {
 			return false;
 		}
 		$post = self::find_post( self::BOOK_TYPE, $id );
-		if ( $post && (string) get_post_meta( $post->ID, '_loreport_updated_at', true ) === (string) ( $book['updated_at'] ?? '' )
+		$data = self::clean_book( $book );
+		// Compared whole, not by updated_at: some of what's kept (its mood boards) changes without the book changing.
+		if ( $post && get_post_meta( $post->ID, '_loreport_data', true ) === $data
 			&& self::SHAPE === (int) get_post_meta( $post->ID, '_loreport_shape', true ) ) {
 			// The book is up to date; only a cover that couldn't be copied last time is tried again (once a day).
 			return self::copy_cover( $post->ID, $book );
@@ -347,7 +391,7 @@ class LorePort_Books {
 				'post_content' => '',
 				'meta_input'   => array(
 					self::ID_META          => $id,
-					'_loreport_data'       => self::clean_book( $book ),
+					'_loreport_data'       => $data,
 					'_loreport_updated_at' => sanitize_text_field( (string) ( $book['updated_at'] ?? '' ) ),
 					'_loreport_series_id'  => (string) ( $book['series_id'] ?? '' ),
 					'_loreport_shape'      => self::SHAPE,
@@ -463,6 +507,10 @@ class LorePort_Books {
 			'tagline'        => $text( $book['tagline'] ?? '' ),
 			'pitch'          => sanitize_textarea_field( (string) ( $book['pitch'] ?? '' ) ),
 			'blurb'          => sanitize_textarea_field( (string) ( $book['blurb'] ?? '' ) ),
+			// The author's formatting (LorePort builds it from an allow-list; filtered again here).
+			'blurb_html'     => wp_kses_post( (string) ( $book['blurb_html'] ?? '' ) ),
+			'card_blurb'     => sanitize_textarea_field( (string) ( $book['card_blurb'] ?? '' ) ),
+			'card_blurb_html' => wp_kses_post( (string) ( $book['card_blurb_html'] ?? '' ) ),
 			'cover_url'      => $url( $book['cover']['url'] ?? $book['cover_url'] ?? '' ),
 			'release_date'   => preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) ( $book['release_date'] ?? '' ) ) ? (string) $book['release_date'] : '',
 			'featured'       => ! empty( $book['featured'] ),
@@ -473,6 +521,7 @@ class LorePort_Books {
 			'page'           => self::clean_page( (array) ( $book['page'] ?? array() ) ),
 			'formats'        => $formats,
 			'retailer_links' => $links,
+			'mood_boards'    => self::clean_boards( $book['mood_boards'] ?? array() ),
 			'updated_at'     => $text( $book['updated_at'] ?? '' ),
 		);
 	}
@@ -557,13 +606,44 @@ class LorePort_Books {
 			'slug'           => sanitize_title( (string) ( ( $series['slug'] ?? '' ) ?: ( $series['name'] ?? '' ) ) ),
 			'name'           => sanitize_text_field( (string) ( $series['name'] ?? '' ) ),
 			'description'    => sanitize_textarea_field( (string) ( $series['description'] ?? '' ) ),
+			'description_html' => wp_kses_post( (string) ( $series['description_html'] ?? '' ) ),
 			'position'       => max( 0, (int) ( $series['position'] ?? 0 ) ),
 			'url'            => is_string( $series['url'] ?? null ) && str_starts_with( $series['url'], 'https://' ) ? esc_url_raw( $series['url'] ) : '',
 			'page_published' => ! empty( $series['page_published'] ),
 			'book_ids'       => $ids,
 			'start_book_id'  => in_array( (string) ( $series['start_book_id'] ?? '' ), $ids, true ) ? (string) $series['start_book_id'] : ( $ids[0] ?? '' ),
 			'retailer_links' => self::clean_links( $series['retailer_links'] ?? array() ),
+			'mood_boards'    => self::clean_boards( $series['mood_boards'] ?? array() ),
 		);
+	}
+
+	/**
+	 * What's kept of the author's public Pinterest mood boards on a book or series: Pinterest's own addresses
+	 * only, and a cover LorePort keeps (so showing the card asks nothing of Pinterest).
+	 *
+	 * @param mixed $boards mood_boards from the API.
+	 * @return list<array{id: string, name: string, url: string, cover_url: string, embed_url: string}>
+	 */
+	private static function clean_boards( $boards ): array {
+		$clean = array();
+		foreach ( array_slice( (array) $boards, 0, 12 ) as $board ) {
+			$url = is_array( $board ) ? (string) ( $board['url'] ?? '' ) : '';
+			if ( ! preg_match( '#^https://([a-z]{2,3}\.|www\.)?pinterest\.[a-z.]{2,6}/#', $url ) ) {
+				continue;
+			}
+			$embed   = (string) ( $board['embed_url'] ?? '' );
+			$cover   = (string) ( $board['cover_url'] ?? '' );
+			$clean[] = array(
+				'id'        => sanitize_text_field( (string) ( $board['id'] ?? '' ) ),
+				'name'      => sanitize_text_field( (string) ( $board['name'] ?? '' ) ),
+				'url'       => esc_url_raw( $url ),
+				'cover_url' => str_starts_with( $cover, 'https://' ) ? esc_url_raw( $cover ) : '',
+				// Only when the author chose to show the board itself, and only Pinterest's embed.
+				'embed_url' => ! empty( $board['embed'] ) && str_starts_with( $embed, 'https://assets.pinterest.com/ext/embed.html?' ) ? esc_url_raw( $embed ) : '',
+			);
+		}
+
+		return $clean;
 	}
 
 	/* ---------------------------------------------------------------- Covers */
@@ -835,6 +915,12 @@ class LorePort_Books {
 				)
 			);
 			$response = LorePort_Client::request( 'GET', $what . '?' . http_build_query( $query ), null, '', 20 );
+			// A 200 that isn't LorePort's JSON (a firewall's challenge page, a maintenance page) is an error,
+			// never an empty list: an empty list would remove every book from the site.
+			if ( 200 === $response['status'] && ! is_array( $response['body']['data'] ?? null ) ) {
+				self::$last_error = __( 'LorePort\'s answer wasn\'t readable. Nothing was changed; the next check tries again.', 'loreport' );
+				return null;
+			}
 			if ( 200 !== $response['status'] ) {
 				// Only a missing permission gets our own words; anything else (such as a
 				// plan without the API) is LorePort's own message.
@@ -992,7 +1078,11 @@ class LorePort_Books {
 		}
 		$fields = (array) ( $response['body']['error']['fields'] ?? array() );
 		$error  = (string) ( reset( $fields )[0] ?? $response['error'] ?? '' );
-		update_option( self::WEBHOOK_OPTION, array( 'error' => sanitize_text_field( $error ) ), false );
+		// Keep the endpoint already registered (its id and secret): a timeout or a busy LorePort
+		// mustn't make every delivery fail its signature, or leave an endpoint nothing can remove.
+		$hook          = (array) get_option( self::WEBHOOK_OPTION, array() );
+		$hook['error'] = sanitize_text_field( $error );
+		update_option( self::WEBHOOK_OPTION, $hook, false );
 
 		return false;
 	}

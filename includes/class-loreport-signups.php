@@ -241,8 +241,8 @@ class LorePort_Signups {
 			$item['attempts']         = (int) $item['attempts'] + 1;
 			$item['next_at']          = time() + min( DAY_IN_SECONDS, 5 * MINUTE_IN_SECONDS * ( 2 ** min( 10, $item['attempts'] ) ) );
 			$changed[ $item['id'] ] = $item;
-			if ( 0 === self::$last_http ) {
-				break; // LorePort can't be reached: the rest wait for the next run.
+			if ( in_array( self::$last_http, array( 0, 429 ), true ) ) {
+				break; // LorePort can't be reached, or asks us to slow down: the rest wait for the next run.
 			}
 		}
 
@@ -253,7 +253,7 @@ class LorePort_Signups {
 			}
 		}
 		update_option( self::QUEUE_OPTION, $queue, false );
-		if ( count( $due ) > self::BATCH && 0 !== self::$last_http ) {
+		if ( count( $due ) > self::BATCH && ! in_array( self::$last_http, array( 0, 429 ), true ) ) {
 			wp_schedule_single_event( time() + MINUTE_IN_SECONDS, self::SEND_HOOK ); // more to send
 		}
 	}

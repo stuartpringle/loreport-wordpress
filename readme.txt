@@ -4,7 +4,7 @@ Tags: newsletter, email, signup form, mailing list, authors
 Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 0.11.0
+Stable tag: 0.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,6 +79,11 @@ Define `LOREPORT_API_URL` in wp-config.php, or use the `loreport_api_url` filter
 6. The Popup and comment form tab.
 
 == Changelog ==
+
+= 0.12.0 =
+* Mood boards: the public Pinterest mood boards you attach to a book or series in LorePort show at the end of its book page and series (a card with the board's cover that links to Pinterest, and "Show the board" when you chose to show the board itself; nothing loads from Pinterest until a reader opens it). `sections="boards"` on `[loreport_book_page]` shows them alone. Changes to boards reach the site at the next regular check (every three hours) or "Sync now".
+* Book blurbs and series descriptions keep your formatting from LorePort (bold, italics, lists).
+* Fixes: a webhook re-registration that fails (LorePort busy or out of reach) no longer forgets the working webhook, which made book updates wait for the next check. An answer that isn't LorePort's (a firewall's check page) is no longer read as "no books", which removed the site's books until the next check. Signup retries stop when LorePort asks the site to slow down. Deleting the plugin no longer fails on some sites, network deactivation stops LorePort's book updates on every site of a network, and the dashboard widget says when LorePort couldn't be reached instead of asking for a permission. A Contributor's unpublished draft no longer gets signed tags on its signup forms: they apply once the post is published.
 
 = 0.11.0 =
 * Press kit: show the press kit you keep in LorePort (Settings → Pen names → Press kit) on your own site, with the "LorePort books" block's "Press kit" choice or `[loreport_press_kit]` (`books="no"` to leave out the books, `downloads="no"` for no download buttons). Bios with Copy buttons, photos, your chosen books with comps, content notes, ISBNs and praise, talking points, questions to ask, where you've been heard, and your press address (hidden from address-collecting bots). While the kit is public in LorePort it also offers the zip of photos and covers and the one-page sheet. If you keep your press kit elsewhere, it links there. Checked every few hours in the background. Needs Books turned on, and LorePort's latest version.

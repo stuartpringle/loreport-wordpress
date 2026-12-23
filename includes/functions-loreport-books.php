@@ -14,7 +14,9 @@ defined( 'ABSPATH' ) || exit;
  * reading order, then standalones, newest first.
  *
  * Each book is an array: id, pen_name_id, slug, title, subtitle, series_id,
- * series_name, series_number, tagline, pitch, blurb, cover_url, cover_id (the
+ * series_name, series_number, tagline, pitch, blurb, blurb_html (the author's
+ * formatting), card_blurb, card_blurb_html, mood_boards (public Pinterest boards:
+ * id, name, url, cover_url, embed_url), cover_url, cover_id (the
  * Media Library copy, 0 if none), release_date (Y-m-d or ''), featured, url
  * (its LorePort page), page_published, signup_list_id (the list its page's
  * signup form joins, or ''), page (what its book page shows below the book:
@@ -134,6 +136,10 @@ function loreport_book_page_sections( array $book ): array {
 	}
 	if ( '' === $book['series_id'] ) {
 		$sections = array_diff( $sections, array( 'series' ) );
+	}
+	// Public mood boards come last, as on LorePort's own book page.
+	if ( array() !== ( $book['mood_boards'] ?? array() ) ) {
+		$sections[] = 'boards';
 	}
 
 	return array_values( $sections );

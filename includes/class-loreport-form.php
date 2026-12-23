@@ -140,6 +140,13 @@ class LorePort_Form {
 		$consent = LorePort_Signups::consent_text( $list );
 		$button  = '' !== trim( (string) ( $options['buttonText'] ?? '' ) ) ? (string) $options['buttonText'] : __( 'Subscribe', 'loreport' );
 		$title   = trim( (string) ( $options['title'] ?? '' ) );
+		// Tags can start automations in LorePort, so a draft by someone who can't publish (a Contributor
+		// previewing it) gets no signed tags: they apply once an editor has published the post.
+		$tags = (array) ( $options['tags'] ?? array() );
+		$post = get_post();
+		if ( $tags && $post && 'publish' !== $post->post_status && ! user_can( (int) $post->post_author, 'publish_posts' ) ) {
+			$tags = array();
+		}
 
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- only reads which message to show.
 		$status = isset( $_GET['loreport_form'], $_GET['loreport_status'] ) && sanitize_key( wp_unslash( $_GET['loreport_form'] ) ) === $form_id
@@ -175,7 +182,7 @@ class LorePort_Form {
 				<?php endif; ?>
 				<input type="hidden" name="action" value="loreport_signup">
 				<input type="hidden" name="loreport_form" value="<?php echo esc_attr( $form_id ); ?>">
-				<input type="hidden" name="loreport_token" value="<?php echo esc_attr( $preview_only ? '' : LorePort_Signups::token( $list_id, $options['tags'] ?? array() ) ); ?>">
+				<input type="hidden" name="loreport_token" value="<?php echo esc_attr( $preview_only ? '' : LorePort_Signups::token( $list_id, $tags ) ); ?>">
 				<input type="hidden" name="loreport_page" value="<?php echo esc_attr( (string) get_queried_object_id() ); ?>">
 				<?php if ( ! empty( $options['__popup'] ) ) : ?>
 					<input type="hidden" name="loreport_where" value="popup">

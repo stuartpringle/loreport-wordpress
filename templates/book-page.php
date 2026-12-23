@@ -7,7 +7,7 @@
  * @package LorePort
  *
  * @var array      $book         The book (see loreport_get_books()).
- * @var string[]   $sections     Sections to show, in order: praise, join, sample, series.
+ * @var string[]   $sections     Sections to show, in order: praise, join, sample, series, boards (mood boards).
  * @var array      $series_books The books in its series, in reading order ([] without one).
  * @var array|null $series       Its series (see loreport_get_series()), or null.
  * @var string     $link         Where other books in the series lead (see loreport_book_link()).
@@ -61,6 +61,11 @@ defined( 'ABSPATH' ) || exit;
 					</div>
 				</details>
 			</section>
+
+		<?php elseif ( 'boards' === $loreport_section && ! empty( $book['mood_boards'] ) ) : ?>
+			<div class="loreport-book-page__section loreport-book-page__boards">
+				<?php echo LorePort_Books_Display::template( 'mood-boards', array( 'boards' => $book['mood_boards'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the template. ?>
+			</div>
 
 		<?php elseif ( 'series' === $loreport_section && count( $series_books ) > 1 ) : ?>
 			<?php

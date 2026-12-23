@@ -21,6 +21,9 @@ defined( 'ABSPATH' ) || exit;
  */
 class LorePort_Admin {
 
+	/** Whether recent_subscribers() failed because LorePort couldn't be reached (not a missing permission). */
+	private static bool $recent_unreachable = false;
+
 	/** The top-level menu's slug (its first page). */
 	const MENU = 'loreport-dashboard';
 
@@ -335,13 +338,24 @@ class LorePort_Admin {
 	 * @param int $count How many.
 	 */
 	public static function recent_subscribers( int $count = 8 ): ?array {
+		self::$recent_unreachable = false;
 		$cached = get_transient( 'loreport_recent' );
 		if ( is_array( $cached ) ) {
+			self::$recent_unreachable = ! empty( $cached['unreachable'] );
 			return $cached['rows'];
 		}
 		$response = LorePort_Client::request( 'GET', 'subscribers?sort=joined&dir=desc&per_page=' . $count );
 		$rows     = 200 === $response['status'] ? array_map( array( __CLASS__, 'summary' ), (array) ( $response['body']['data'] ?? array() ) ) : null;
-		set_transient( 'loreport_recent', array( 'rows' => $rows ), 5 * MINUTE_IN_SECONDS );
+		// Only a 403 means the key lacks the permission; anything else is LorePort being out of reach for now.
+		self::$recent_unreachable = null === $rows && 403 !== $response['status'];
+		set_transient(
+			'loreport_recent',
+			array(
+				'rows'        => $rows,
+				'unreachable' => self::$recent_unreachable,
+			),
+			self::$recent_unreachable ? MINUTE_IN_SECONDS : 5 * MINUTE_IN_SECONDS
+		);
 
 		return $rows;
 	}
@@ -413,7 +427,9 @@ class LorePort_Admin {
 				<div><strong><?php echo esc_html( number_format_i18n( $total( 'pending' ) ) ); ?></strong><span><?php esc_html_e( 'awaiting confirmation', 'loreport' ); ?></span></div>
 				<div><strong><?php echo esc_html( number_format_i18n( count( $overview['lists'] ) ) ); ?></strong><span><?php esc_html_e( 'lists', 'loreport' ); ?></span></div>
 			</div>
-			<?php if ( null === $recent ) : ?>
+			<?php if ( null === $recent && self::$recent_unreachable ) : ?>
+				<p class="description"><?php esc_html_e( 'The newest subscribers couldn\'t be loaded from LorePort just now. Try again in a minute.', 'loreport' ); ?></p>
+			<?php elseif ( null === $recent ) : ?>
 				<p class="description"><?php esc_html_e( 'To see the newest subscribers here, give the API key the "subscribers:read" permission in LorePort.', 'loreport' ); ?></p>
 			<?php elseif ( ! $recent ) : ?>
 				<p><?php esc_html_e( 'No subscribers yet.', 'loreport' ); ?></p>

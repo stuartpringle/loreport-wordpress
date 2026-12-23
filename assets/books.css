@@ -66,3 +66,14 @@
 .loreport-press-kit__praise { margin: .75rem 0 0; font-style: italic; }
 .loreport-press-kit__praise cite { font-style: normal; opacity: .8; }
 @media (max-width: 40rem) { .loreport-press-kit__book { flex-direction: column; } }
+.loreport-boards { margin: 2rem 0; }
+.loreport-boards__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1.25rem; }
+.loreport-boards__card { display: flex; flex-direction: column; gap: .2rem; color: inherit; text-decoration: none; }
+.loreport-boards__card img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; margin-bottom: .4rem; }
+.loreport-boards__nocover { display: block; aspect-ratio: 4 / 3; border-radius: 6px; margin-bottom: .4rem; background: currentColor; opacity: .08; }
+.loreport-boards__name { font-weight: 600; }
+.loreport-boards__where { font-size: .85em; opacity: .75; }
+.loreport-boards__card:hover .loreport-boards__name, .loreport-boards__card:focus .loreport-boards__name { text-decoration: underline; }
+.loreport-boards__embed { margin-top: .6rem; }
+.loreport-boards__embed summary { cursor: pointer; font-size: .9em; }
+.loreport-boards__embed iframe { display: block; margin-top: .6rem; border-radius: 6px; }
