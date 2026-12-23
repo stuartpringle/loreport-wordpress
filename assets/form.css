@@ -469,7 +469,10 @@ dialog.loreport-popup--art {
 	opacity: 1;
 }
 
-:where(html.loreport-popup-open) {
+/* Page scrolling stops while the popup is open. On <body>, not <html>: with an
+   overflow of its own, <html> turns a full-height <body> into a separate
+   scroller, and the window jumps to the top. form.js keeps the position too. */
+:where(html.loreport-popup-open body) {
 	overflow: hidden;
 }
 
